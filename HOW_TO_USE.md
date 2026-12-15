@@ -26,7 +26,7 @@ $$\mathbf{Ctrl + Alt + B}$$
 A glowing, dark glassmorphic **Radial Menu** will bloom directly around your mouse cursor!
 
 ```
-                    [1] 🌐 Translate
+      [9] 🔊 Read Aloud  [1] 🌐 Translate
            [8] 🤖 Ask AI         [2] 📑 Summarize
       [7] ✍️ Rewrite      (  CB  )      [3] 💡 Explain
            [6] 📷 OCR            [4] 🔍 Search Web
@@ -57,6 +57,7 @@ Once the menu is open, you never have to reach for your mouse:
 | **`6`** | **Capture OCR** | Drag a selection box over any screen area to read text |
 | **`7`** | **Rewrite** | Polish, clarify, and rephrase text using local AI |
 | **`8`** | **Ask AI** | Ask custom questions with or without highlighted context |
+| **`9`** | **Read Aloud** | Hear the highlighted text in a Windows voice (offline) |
 | **`Arrows`** | **Navigate** | Use `←`, `↑`, `→`, `↓` to cycle through sectors |
 | **`Enter` / `Space`** | **Select** | Execute currently highlighted sector |
 | **`Esc`** | **Close** | Dismiss the radial menu without taking action |
@@ -165,6 +166,22 @@ There are two modes for **Ask AI**:
 
 ---
 
+### 9. 🔊 Read Aloud (Offline Windows Voices)
+*Listen to any highlighted text instead of reading it.*
+
+1. Highlight the text you want to hear.
+2. Press `Ctrl+Alt+B` $\rightarrow$ **`9`**.
+3. Cursor Bite reads it with a voice built into Windows. If you have a voice
+   for the text's language installed (for example a French voice for French
+   text), it uses that one; otherwise it uses your default voice.
+4. **Close the result panel to stop.** Starting any other action also stops it.
+
+Speed, volume and the longest text it will read are set in `config.json`
+under `"tts"` (`rate` −10 to 10, `volume` 0–100, `max_chars`). More voices can
+be added in Windows **Settings → Time & language → Speech**.
+
+---
+
 ## 📋 Clipboard Safety Guarantee
 
 When you summon Cursor Bite on selected text:
@@ -188,6 +205,7 @@ Cursor Bite is built around a strict **local-first** design:
 | **Rewrite** | Local (Ollama) | ❌ No |
 | **Ask AI** | Local (Ollama) | ❌ No |
 | **Capture OCR**| Local (Tesseract) | ❌ No |
+| **Read Aloud** | Local (Windows voices) | ❌ No |
 | **Search Web** | External (DuckDuckGo) | ✔️ Yes |
 
 ### 🔒 Enforcing 100% Airgapped Offline Mode

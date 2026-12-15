@@ -30,6 +30,18 @@ TRANSLATION_OFFLINE_ONLY = False
 """When True, only use offline translation (Argos). No cloud fallback."""
 
 
+# ── Read Aloud Configuration ────────────────────────────────────────
+
+TTS_RATE = 0
+"""Speaking speed for Read Aloud, from -10 (slowest) to 10 (fastest)."""
+
+TTS_VOLUME = 100
+"""Read Aloud volume, from 0 to 100."""
+
+TTS_MAX_CHARS = 5000
+"""Longest text Read Aloud speaks in one go; anything longer is cut there."""
+
+
 # ── AI Configuration ────────────────────────────────────────────────
 
 AI_ENABLED = True

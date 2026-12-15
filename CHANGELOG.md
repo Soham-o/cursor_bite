@@ -5,6 +5,28 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
+### Added
+
+- **Read Aloud** (radial menu key `9`). Speaks the selected text with the
+  voices built into Windows (SAPI 5), fully offline. Picks an installed
+  voice that matches the text's detected language and otherwise uses the
+  system default rather than reading English with, say, a French voice.
+  Closing the result panel, or starting another action, stops it. Speed,
+  volume and a length cap live under `"tts"` in `config.json`. The voice
+  runs on its own COM thread, so the UI never waits on audio. Shows up in
+  Check Components as "Read aloud".
+- **Windows installer** (`installer/cursor_bite.iss`, Inno Setup 6) with a
+  one-step `installer\build_installer.cmd`: per-user install with no admin
+  prompt, Start menu and optional desktop shortcuts, optional start at
+  sign-in, upgrade-safe settings, and a clean uninstaller.
+
+### Changed
+
+- The PyInstaller spec now bundles `win32com.client` and `pythoncom`
+  explicitly, since Read Aloud imports them lazily.
+
 ### Fixed
 
 - **UI-thread blocking on every hotkey press.** Selection capture (a

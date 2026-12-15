@@ -125,6 +125,12 @@ ACTION_THEME = {
         "desc": "Ask Custom Questions on Context",
         "icon": "🤖",
     },
+    ActionKind.READ_ALOUD: {
+        "color": CursorBiteColors.ACCENT_SECONDARY,
+        "name": "Read Aloud",
+        "desc": "Hear It in a Windows Voice, Offline",
+        "icon": "🔊",
+    },
 }
 
 

@@ -93,3 +93,7 @@ htmlcov/
 
 # OS-specific
 .cache/
+
+# Installer build
+.build-venv/
+installer/Output/

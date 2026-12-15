@@ -15,6 +15,9 @@ from config.defaults import (  # noqa: E402
     TRANSLATION_DEFAULT_TARGET,
     TRANSLATION_AUTO_DETECT_SOURCE,
     TRANSLATION_OFFLINE_ONLY,
+    TTS_RATE,
+    TTS_VOLUME,
+    TTS_MAX_CHARS,
     AI_ENABLED,
     AI_MODEL,
     AI_TEMPERATURE,
@@ -117,6 +120,29 @@ class Settings:
     @property
     def translation_offline_only(self) -> bool:
         return self._get("translation.offline_only", TRANSLATION_OFFLINE_ONLY)
+
+    # ── Read Aloud ───────────────────────────────────────────────
+
+    @property
+    def tts_rate(self) -> int:
+        try:
+            return max(-10, min(10, int(self._get("tts.rate", TTS_RATE))))
+        except (TypeError, ValueError):
+            return TTS_RATE
+
+    @property
+    def tts_volume(self) -> int:
+        try:
+            return max(0, min(100, int(self._get("tts.volume", TTS_VOLUME))))
+        except (TypeError, ValueError):
+            return TTS_VOLUME
+
+    @property
+    def tts_max_chars(self) -> int:
+        try:
+            return max(1, int(self._get("tts.max_chars", TTS_MAX_CHARS)))
+        except (TypeError, ValueError):
+            return TTS_MAX_CHARS
 
     # ── AI ───────────────────────────────────────────────────────
 

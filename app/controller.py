@@ -129,6 +129,8 @@ class Controller(QObject):
             from ui.result_window import ResultWindow
 
             self._panel = ResultWindow()
+            # Closing the panel is how the user says "stop" to Read Aloud.
+            self._panel.dismissed.connect(self.pipeline.stop_speaking)
             logger.debug("Result panel created.")
         return self._panel
 
@@ -308,6 +310,9 @@ class Controller(QObject):
         """Start a new run of `action`."""
         generation = self._next_generation()
         title = _ACTION_TITLES.get(action, action.value.replace("_", " ").title())
+
+        # Whatever runs next, an old Read Aloud should not keep talking over it.
+        self.pipeline.stop_speaking()
 
         self._set_busy(True)
         self._capture_consumed = True
@@ -716,6 +721,13 @@ class Controller(QObject):
                 parts.append(f"{count} result{'s' if count != 1 else ''}")
             parts.append("DuckDuckGo")
 
+        elif action == ActionKind.READ_ALOUD.value:
+            parts.append("speaking — close to stop")
+            if meta.get("voice"):
+                parts.append(str(meta["voice"]))
+            if meta.get("truncated"):
+                parts.append(f"first {meta.get('spoken_chars')} characters")
+
         elif meta.get("model"):
             parts.append(str(meta["model"]))
 
@@ -782,5 +794,6 @@ class Controller(QObject):
 
         self.close_menu()
         self.dismiss_panel()
+        self.pipeline.stop_speaking()
 
         logger.info("Controller shut down.")

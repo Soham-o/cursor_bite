@@ -63,7 +63,7 @@ AI, OCR) behind each action.
 | 🤖 **Ask AI** | Local AI, contextual or freeform | Working |
 | 📷 **Capture Text (OCR)** | Local, via Tesseract | Working |
 | 🔍 **Search Web** | DuckDuckGo — the one action that leaves your device | Working |
-| 🔊 **Read Aloud** | — | Planned, not built |
+| 🔊 **Read Aloud** | Offline, via the voices built into Windows | Working |
 
 Also working: a customizable global hotkey (native `RegisterHotKey` /
 `WM_HOTKEY`, no keyboard hooks), a cursor-anchored radial menu with full
@@ -92,6 +92,7 @@ Once the radial menu is open:
 | `6` | Capture OCR |
 | `7` | Rewrite |
 | `8` | Ask AI |
+| `9` | Read Aloud |
 | Arrow keys | Move between sectors |
 | `Enter` / `Space` | Activate the highlighted sector |
 | `Esc` | Close / cancel |
@@ -209,16 +210,15 @@ script → statistical detection → a weak last-resort probe) that is
 deliberately conservative about guessing a language with no real evidence —
 see [CHANGELOG.md](CHANGELOG.md) for a bug this caught.
 
-**Planned, not built:** Read Aloud (TTS) — the interface for it
-(`TTSProvider` in `domain/interfaces.py`) exists, nothing implements it yet.
-An installer/MSI beyond the current PyInstaller build. A packaged
-`.exe` verified end-to-end (see [PACKAGING.md](PACKAGING.md) for exactly
-what has and hasn't been runtime-checked).
+**New in 0.3.0:** Read Aloud speaks the selection with a Windows voice,
+picking one that matches the text's language when one is installed, and
+stops when you close the result panel. A Windows installer
+(`installer/cursor_bite.iss`, built with Inno Setup) replaces copying the
+folder — see [PACKAGING.md](PACKAGING.md) for what has and hasn't been
+runtime-checked on a clean machine.
 
 ## Roadmap
 
-- Read Aloud via a local TTS engine.
-- An MSI/installer instead of a copy-the-folder EXE build.
 - Revisit the radial menu against a compact command-bar alternative with
   real usage data — the interaction model isn't assumed to be final.
 

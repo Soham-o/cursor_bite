@@ -133,6 +133,21 @@ def _chat(p: QPainter, cx: float, cy: float, r: float, color: QColor) -> None:
     p.setBrush(Qt.BrushStyle.NoBrush)
 
 
+def _speaker(p: QPainter, cx: float, cy: float, r: float, color: QColor) -> None:
+    body = QPainterPath()
+    body.moveTo(cx - r * 0.85, cy - r * 0.3)
+    body.lineTo(cx - r * 0.45, cy - r * 0.3)
+    body.lineTo(cx - r * 0.05, cy - r * 0.7)
+    body.lineTo(cx - r * 0.05, cy + r * 0.7)
+    body.lineTo(cx - r * 0.45, cy + r * 0.3)
+    body.lineTo(cx - r * 0.85, cy + r * 0.3)
+    body.closeSubpath()
+    p.drawPath(body)
+    for k in (0.45, 0.8):
+        arc = QRectF(cx - r * k, cy - r * k, r * k * 2, r * k * 2)
+        p.drawArc(arc, -45 * 16, 90 * 16)
+
+
 _ICONS = {
     "globe": _globe,
     "summary": _summary,
@@ -142,4 +157,5 @@ _ICONS = {
     "frame": _frame,
     "pencil": _pencil,
     "chat": _chat,
+    "speaker": _speaker,
 }

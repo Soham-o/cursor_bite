@@ -54,6 +54,7 @@ from domain.interfaces import (
     AIProvider,
     OCRProvider,
     SearchProvider,
+    TTSProvider,
     TextProvider,
     TranslationProvider,
 )
@@ -98,7 +99,7 @@ class _UnavailableProvider:
     dialog, whose entire job is to report what is missing, is the thing
     that breaks when something is missing.
 
-    Implements enough of all five provider protocols to be substituted
+    Implements enough of all six provider protocols to be substituted
     for any of them; the pipeline only ever calls the methods belonging
     to the slot this instance was created for.
     """
@@ -180,6 +181,18 @@ class _UnavailableProvider:
 
     def search(self, query: str, max_results: int = 5) -> SearchResult:
         return SearchResult(success=False, error=self.unavailable_hint, query=query)
+
+    def speak(self, text: str, language: Optional[str] = None) -> bool:
+        return False
+
+    def stop(self) -> None:
+        """Nothing is playing."""
+
+    def is_speaking(self) -> bool:
+        return False
+
+    def voice_name(self) -> str:
+        return ""
 
 
 def _load(loader, label: str, package: str):
@@ -277,12 +290,14 @@ class Pipeline:
         ocr_provider: OCRProvider = None,
         ai_provider: AIProvider = None,
         search_provider: SearchProvider = None,
+        tts_provider: TTSProvider = None,
     ) -> None:
         self._text_provider_override = text_provider
         self._translation_provider_override = translation_provider
         self._ocr_provider_override = ocr_provider
         self._ai_provider_override = ai_provider
         self._search_provider_override = search_provider
+        self._tts_provider_override = tts_provider
 
     # ── Lazily Resolved Providers ───────────────────────────────
     #
@@ -341,6 +356,26 @@ class Pipeline:
 
             self._search_provider_override = _load(load, "Web Search", "beautifulsoup4")
         return self._search_provider_override
+
+    @property
+    def tts_provider(self) -> TTSProvider:
+        if self._tts_provider_override is None:
+            def load():
+                from infrastructure.tts.windows_sapi import windows_tts
+                return windows_tts
+
+            self._tts_provider_override = _load(load, "Read Aloud", "pywin32")
+        return self._tts_provider_override
+
+    def stop_speaking(self) -> None:
+        """Stop Read Aloud if it is playing. Never loads the engine to do so."""
+        provider = self._tts_provider_override
+        if provider is None:
+            return
+        try:
+            provider.stop()
+        except Exception as e:
+            logger.debug(f"Stopping speech failed: {type(e).__name__}")
 
     # ── Phase 1: Prepare ────────────────────────────────────────
 
@@ -604,12 +639,57 @@ class Pipeline:
         if action == ActionKind.SEARCH_WEB:
             return self._action_search(text)
 
+        if action == ActionKind.READ_ALOUD:
+            return self._action_read_aloud(text, analysis)
+
         if action == ActionKind.CAPTURE_TEXT:
             # The OCR already happened in prepare(); the captured text
             # *is* the result.
             return ProcessingResult(success=True, data=text)
 
         return ProcessingResult(success=False, error=f"Unknown action: {action.value}")
+
+    def _action_read_aloud(self, text: str, analysis: ContextAnalysis) -> ProcessingResult:
+        """Speak the text with a local Windows voice.
+
+        The spoken text is also the result, so the panel shows what is
+        being read. Nothing leaves the machine.
+        """
+        provider = self.tts_provider
+
+        if not provider.is_available():
+            return ProcessingResult(
+                success=False,
+                error=getattr(provider, "unavailable_hint", "")
+                or "Read Aloud is unavailable on this computer.",
+            )
+
+        limit = settings.tts_max_chars
+        spoken = text if len(text) <= limit else text[:limit].rstrip()
+        language = analysis.language if analysis else None
+
+        if not provider.speak(spoken, language=language):
+            return ProcessingResult(success=False, error="Could not start speaking.")
+
+        voice = ""
+        voice_name = getattr(provider, "voice_name", None)
+        if callable(voice_name):
+            try:
+                voice = voice_name() or ""
+            except Exception:
+                voice = ""
+
+        return ProcessingResult(
+            success=True,
+            data=text,
+            metadata={
+                "spoken": True,
+                "language": language,
+                "voice": voice,
+                "truncated": len(spoken) < len(text),
+                "spoken_chars": len(spoken),
+            },
+        )
 
     def _action_translate(self, text: str) -> ProcessingResult:
         """Translate text into the configured target language."""
@@ -971,6 +1051,10 @@ class Pipeline:
                 self.search_provider,
                 "No internet connection, or DuckDuckGo is unreachable.",
             ),
+            "tts": probe(
+                self.tts_provider,
+                "Add a voice in Windows Settings → Time & language → Speech.",
+            ),
             "privacy_gateway": {
                 "name": "Privacy Gateway",
                 "available": True,
@@ -1001,6 +1085,7 @@ class Pipeline:
             self.ocr_provider,
             self.ai_provider,
             self.search_provider,
+            self.tts_provider,
         ):
             invalidate = getattr(provider, "invalidate", None)
             if callable(invalidate):

@@ -41,6 +41,7 @@ _ROWS = [
     ("ocr", "Screen text (OCR)"),
     ("ai", "Local AI"),
     ("search", "Web search"),
+    ("tts", "Read aloud"),
     ("privacy_gateway", "Privacy Gateway"),
 ]
 

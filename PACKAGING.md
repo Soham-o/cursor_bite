@@ -86,5 +86,34 @@ enough that the folder build is the documented default here.
 
 ## Installer
 
-No installer (MSI/NSIS/Inno Setup) is included yet. Packaging is currently
-"build an EXE, copy the folder" — see the Roadmap in README.md.
+`installer/cursor_bite.iss` turns the folder build into a normal Windows
+installer with [Inno Setup 6](https://jrsoftware.org/isinfo.php) (free).
+
+```cmd
+winget install --id JRSoftware.InnoSetup -e   :: once
+installer\build_installer.cmd
+```
+
+The script makes a clean `.build-venv`, runs PyInstaller, then compiles the
+installer. Output: `installer\Output\CursorBite-Setup-0.3.0.exe`.
+
+What the installer does:
+
+- Installs **per user** into `%LOCALAPPDATA%\Programs\CursorBite` — no
+  administrator prompt, and the folder stays writable so Settings can save
+  `config.json` next to the EXE.
+- Adds a Start menu entry, an optional desktop shortcut, and an optional
+  "Start Cursor Bite when I sign in" task. That task writes the same
+  `HKCU\...\Run\CursorBite` value as the app's own Start with Windows
+  setting, so the checkbox and the installer agree.
+- Installs the default `config.json` only on first install; upgrading keeps
+  your settings. Uninstalling stops the app, removes the startup entry, and
+  leaves `config.json` behind.
+- Appears in Settings → Apps with a working uninstaller. Upgrades are
+  recognised by the fixed `AppId` — never change it.
+
+**NOT yet verified:** the installer was written and reviewed but not
+compiled or run on a clean Windows machine in this pass. Before sharing it,
+run `installer\build_installer.cmd`, install the result, and check the
+Start menu entry, the startup task, an upgrade over an existing install, and
+uninstalling.

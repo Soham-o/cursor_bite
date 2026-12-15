@@ -22,6 +22,7 @@ class ActionKind(Enum):
     REWRITE = "rewrite"
     ASK_AI = "ask_ai"
     CAPTURE_TEXT = "capture_text"
+    READ_ALOUD = "read_aloud"
     SETTINGS = "settings"
 
 
@@ -239,6 +240,13 @@ KNOWN_ACTIONS: list[ActionDefinition] = [
         icon="📸",
         enabled=True,
         requires_text=False,
+    ),
+    ActionDefinition(
+        kind=ActionKind.READ_ALOUD,
+        label="Read Aloud",
+        description="Read the selected text aloud with a Windows voice",
+        icon="🔊",
+        enabled=True,
     ),
     ActionDefinition(
         kind=ActionKind.SETTINGS,
