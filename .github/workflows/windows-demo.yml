@@ -9,7 +9,7 @@ on:
     paths: ["scripts/windows_demo.py", ".github/workflows/windows-demo.yml"]
 
 permissions:
-  contents: read
+  contents: write  # only to publish the recording to the demo-media branch
 
 env:
   MODEL: qwen2.5:1.5b
@@ -56,3 +56,16 @@ jobs:
         with:
           name: demo
           path: demo-out
+      # The screenshots and GIF also go to a branch of their own, where they can be looked at
+      # without downloading an artifact. The branch is replaced on every run.
+      - name: Publish the recording to the demo-media branch
+        if: always()
+        shell: bash
+        run: |
+          [ -d demo-out ] || exit 0
+          cd demo-out
+          git init -q -b demo-media
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "Recording from run ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" demo-media
