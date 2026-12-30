@@ -469,6 +469,11 @@ class Application:
                 logger.error("Initialization failed.")
                 return 1
 
+        # Once the loop is idle, get the menu ready for the first hotkey press.
+        from PyQt6.QtCore import QTimer
+
+        QTimer.singleShot(300, self._controller.warm_up)
+
         logger.info("Starting event loop...")
         return self._app.exec()
 

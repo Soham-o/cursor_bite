@@ -14,6 +14,7 @@ from typing import Optional
 
 from domain.models import TranslationResult
 from infrastructure.translation.base import BaseTranslationProvider
+from infrastructure.translation.sentences import use_local_splitter
 from utils.logger import get_logger
 
 logger = get_logger("infrastructure.translation.argos")
@@ -396,6 +397,7 @@ class ArgosTranslationProvider(BaseTranslationProvider):
                 )
 
             # Step 5: Execute translation
+            use_local_splitter(translation)
             result_text = translation.translate(text)
             logger.info(f"Translation completed: {from_lang} ({source_name}) to {target_lang} ({target_name}).")
 
@@ -416,7 +418,11 @@ class ArgosTranslationProvider(BaseTranslationProvider):
             logger.error(f"Translation failed: {type(e).__name__}")
             return TranslationResult(
                 success=False,
-                error=f"Translation failed: {str(e)}",
+                error=(
+                    "The translation engine could not process this text. "
+                    "If it keeps happening, reinstall the language pack:\n"
+                    f"  argospm install translate-{source_lang or 'xx'}_{target_lang}"
+                ),
                 original_text=text,
                 target_language=target_lang,
                 source_language=source_lang,

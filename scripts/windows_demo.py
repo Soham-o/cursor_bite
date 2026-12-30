@@ -171,6 +171,8 @@ def main(out):
     # 1. Explain, with a real local model streaming its answer
     start, ok = run("3", "explain", 0, record=True, menu_shot="radial-menu")
     step("hotkey opens the menu and a key picks an action", ok)
+    menu = Image.open(os.path.join(out, "radial-menu.png")).convert("L").crop((390, 220, 550, 380))
+    step("the menu is drawn on the first press", sum(p < 60 for p in menu.getdata()) > 0.3 * 160 * 160)
     ok = ok and wait_log("Pipeline completed: explain", start, 240)
     time.sleep(2.5)
     recorder.on = False
@@ -228,7 +230,7 @@ def main(out):
     note, hwnd = notepad(SPANISH)
     win32api.SetCursorPos((470, 300))
     start, ok = run("1", "translate", 0)
-    report["translate_completed"] = ok and wait_log("Pipeline completed: translate", start, 180)
+    step("Translate turns Spanish into English offline", ok and wait_log("Pipeline completed: translate", start, 180))
     time.sleep(0.8)
     shot("result-translate")
     press(win32con.VK_ESCAPE)

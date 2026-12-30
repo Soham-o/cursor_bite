@@ -105,9 +105,20 @@ class Controller(QObject):
 
     # ── Lazily Built Pieces ─────────────────────────────────────
     #
-    # The menu, panel, selector, and pipeline are all built on first
-    # use. A session where the user never presses the hotkey therefore
+    # Built on first use, or shortly after startup by warm_up() for the
+    # menu and panel. A session where the user never presses the hotkey
     # never imports Pillow, requests, or Argos.
+
+    def warm_up(self) -> None:
+        """Build the menu and the panel, and draw each once off screen.
+
+        The first drawing loads the fonts, which can take seconds on a cold
+        machine. Done on the first hotkey press, it froze the menu. The
+        engines stay unloaded.
+        """
+        self._get_menu().grab()
+        self._get_panel().grab()
+        logger.debug("Menu and panel ready.")
 
     @property
     def pipeline(self) -> Pipeline:
