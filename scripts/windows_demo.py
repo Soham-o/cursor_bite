@@ -242,7 +242,6 @@ def main(out):
     shot("settings")
     step("Settings opens", ok)
 
-    win32gui.SetForegroundWindow(hwnd)
     with open(os.path.join(os.environ["TEMP"], "Notes.txt"), encoding="utf-8-sig") as f:
         step("no shortcut key was typed into the document",
              f.read() == SPANISH and not win32gui.GetWindowText(hwnd).startswith("*"))
