@@ -34,9 +34,22 @@ Arrow keys and `Enter` also work in the menu. `Esc` closes the menu, or stops a 
 
 Each engine is optional. Without it, that one action tells you what to install and the rest work.
 
-| Menu | Translate | Asking before a web search |
-|---|---|---|
-| ![Radial menu](docs/images/radial-menu.png) | ![Spanish translated to English](docs/images/result-translate.png) | ![Consent dialog](docs/images/consent-dialog.png) |
+## Screenshots
+
+| The menu at the cursor | Explain, answered by a local model |
+|---|---|
+| ![Radial menu](docs/images/radial-menu.png) | ![An explanation of the selected sentence](docs/images/result-explain.png) |
+| **Translate, Spanish to English** | **Asking before a web search** |
+| ![Spanish translated to English](docs/images/result-translate.png) | ![Dialog showing what would be sent](docs/images/consent-dialog.png) |
+| **Capture Text: mark an area of the screen** | **The text that was read from it** |
+| ![Marking a screen area](docs/images/ocr-select.png) | ![The recognised text](docs/images/result-ocr.png) |
+
+<details>
+<summary>Settings window</summary>
+
+![Settings window](docs/images/settings.png)
+
+</details>
 
 ## How it works
 
@@ -53,6 +66,40 @@ flowchart LR
   Q -- no --> X[Nothing is sent]
   L & S --> R[Result panel]
 ```
+
+### What happens to your text before a web search
+
+Web search is the only action that sends anything out. Text with keys, card numbers or email
+addresses is not sent at all, unless you turn that protection off. Even then those parts are removed.
+
+```mermaid
+flowchart TB
+  A[You choose Search Web] --> B{Any text selected?}
+  B -- no --> B1[Message: nothing to process]
+  B -- yes --> C{Offline mode on?}
+  C -- yes --> C1[Blocked]
+  C -- no --> D{Keys, card numbers<br/>or emails in it?}
+  D -- no --> E{Ask first?<br/>on by default}
+  D -- yes --> P{Sensitive data protection?<br/>on by default}
+  P -- on --> C1
+  P -- off --> P1[Those parts are removed] --> E
+  E -- yes --> F[Dialog shows exactly<br/>what would be sent]
+  F -- cancel --> X[Nothing is sent]
+  F -- send --> G[DuckDuckGo]
+  E -- turned off in Settings --> G
+  G --> H[Result panel]
+```
+
+### Capture Text
+
+```mermaid
+flowchart LR
+  A[Press 6] --> B{Tesseract installed?}
+  B -- no --> B1[Shows what to install]
+  B -- yes --> C[Mark an area] --> D[Picture kept<br/>in memory only] --> E[Tesseract reads it] --> F[Result panel] --> G[Copy]
+```
+
+You can choose in Settings to keep the pictures on disk. That is off by default.
 
 Python 3.11, PyQt6 and the Windows API. No keyboard hooks, no account, no telemetry. The layers,
 threads and data flow are in [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -105,7 +152,7 @@ pip install -r requirements-dev.txt
 python -m pytest tests/ -q
 ```
 
-425 tests: 421 run anywhere, 4 need a real Windows clipboard or hotkey. CI runs them all on Windows, with a
+427 tests: 423 run anywhere, 4 need a real Windows clipboard or hotkey. CI runs them all on Windows, with a
 linter, type and security checks, and builds and starts the packaged app. A second workflow drives
 the real program with real keystrokes through 11 checks and records the pictures on this page.
 
