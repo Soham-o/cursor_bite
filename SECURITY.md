@@ -1,13 +1,46 @@
-# Security Policy
+# Security and privacy
 
-## Supported versions
+## Reporting a problem
 
-Security fixes are targeted at the latest version on the `main` branch.
+Use **Report a vulnerability** on the repository's Security tab if it is offered. Otherwise open an
+issue that says only that you have found one. Do not post real keys or personal data. Fixes go into
+the latest version on `main`.
 
-## Reporting a vulnerability
+## What leaves your computer
 
-Please do not disclose security vulnerabilities in public issues.
+Only Search Web, and only after you agree. The dialog shows the exact text, with detected secrets
+removed. Offline Mode blocks it completely. Installing engines, language packs and models downloads
+files; using them does not. There is no telemetry and no update check.
 
-Instead, use GitHub's private vulnerability reporting feature for this repository when available. Include enough information to reproduce the issue without exposing real credentials, personal data, API keys, or other sensitive information.
+## What the app can see
 
-Cursor Bite is designed to avoid telemetry and unnecessary external transmission. Reports involving privacy boundaries, clipboard handling, sensitive-data detection, provider isolation, or unintended network access are especially important.
+- The selected text, when you press the hotkey. It is read by sending `Ctrl+C`, and your clipboard is
+  restored, including pictures and files.
+- The part of the screen you drag over in Capture Text.
+- It does not watch the keyboard, the clipboard or the screen at any other time.
+
+## Sensitive text
+
+`infrastructure/privacy/detector.py` looks for private keys, provider keys and tokens (OpenAI,
+Anthropic, AWS, Google, GitHub, Slack, Stripe and others), bearer tokens, `password=` pairs, card
+numbers with a valid checksum, email addresses and private network addresses.
+
+Patterns miss things: a password written as a normal word, names, addresses, health details. Read the
+preview before you agree. Local actions are never blocked, since the text does not leave.
+
+## Stored on disk
+
+| Where | What |
+|---|---|
+| `config.json` | your settings |
+| `%USERPROFILE%\.cursor_bite\cursor_bite.log` | action names, times and error types |
+| `%USERPROFILE%\.cursor_bite\captures` | screenshots, only if you turn that on |
+
+## Known limits
+
+- With Windows clipboard history on, the copied selection can appear there.
+- Any program running as you can talk to Ollama on `localhost:11434`. That is how Ollama works.
+- Language packs and models are third-party files. Install them from their official sources.
+- The packaged app is not code-signed.
+
+CI runs `bandit` and `pip-audit` on every pull request.

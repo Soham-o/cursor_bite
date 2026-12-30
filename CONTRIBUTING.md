@@ -13,8 +13,7 @@ Short version:
 ```cmd
 python -m venv venv
 venv\Scripts\activate
-pip install -r requirements.txt
-pip install pytest ruff
+pip install -r requirements-core.txt -r requirements-dev.txt
 python -m pytest tests/ -q
 ```
 
@@ -23,10 +22,11 @@ python -m pytest tests/ -q
 1. **Run the tests.** `python -m pytest tests/ -q` — the suite runs headless,
    with no display, network, Ollama, Tesseract, or Argos packs required.
    Every test should pass; a PR that leaves a test failing won't be merged.
-2. **Run the linter.** `ruff check .`
+2. **Run the linter and the type check.** `ruff check .` and
+   `mypy domain config infrastructure/privacy`
 3. **Trace what you changed**, not just what you added. If you touch the
    privacy gateway, the pipeline, or anything that reads the clipboard or
-   selection, re-read the relevant section of README.md's Privacy Model
+   selection, re-read the relevant part of [ARCHITECTURE.md](ARCHITECTURE.md) and [SECURITY.md](SECURITY.md)
    first — those invariants (local-first, no unnecessary retention, no
    content in logs) are the parts of this project that matter most.
 4. **No new mandatory paid dependency.** Cursor Bite has zero mandatory

@@ -46,26 +46,11 @@ SETUP_GUIDE.md.
 
 ## What is and isn't verified
 
-**VERIFIED** on this Windows machine, in this pass:
-- `pyinstaller cursor_bite.spec` completes and produces `dist/CursorBite/CursorBite.exe`.
+CI builds the app with the core packages on every pull request, starts `CursorBite.exe` on a clean
+Windows machine, and checks that it registers its hotkey.
 
-**NOT independently runtime-verified in this pass:**
-- Launching `dist/CursorBite/CursorBite.exe` itself, interacting with the
-  tray icon, and exercising the hotkey/menu/actions from the packaged build
-  specifically (as opposed to `python main.py`, which *was* run and
-  exercised live — see the completion report). A packaged build pulls in a
-  different set of bundled DLLs and can occasionally hit issues `python
-  main.py` doesn't (a missing Qt plugin, a `pywin32` DLL not found at the
-  path PyInstaller placed it). Do this once before cutting a release:
-
-```cmd
-cd dist\CursorBite
-CursorBite.exe
-```
-
-Confirm the tray icon appears, the hotkey opens the radial menu, and at
-least one action (e.g. Translate, if you have a language pack installed)
-produces a real result.
+Not checked automatically: each action inside the packaged build, a build that includes the optional
+Python packages, and the installer. Try those once before a release.
 
 ## Building a single-file EXE instead
 
