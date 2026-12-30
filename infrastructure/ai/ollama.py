@@ -9,12 +9,13 @@
 
 import json
 import logging
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 import requests
 
 
 from config.settings import settings
+from domain.exceptions import ActionCancelled
 from domain.models import AIResult
 from infrastructure.ai.base import BaseAIProvider
 from utils.logger import get_logger
@@ -104,8 +105,10 @@ class OllamaAIProvider(BaseAIProvider):
         if self._validated:
             return self._available or False
 
-        self._validated = True
-
+        # Only success is remembered. Ollama is often started *because* an
+        # action just said it wasn't running; caching that failure would keep
+        # AI unavailable until the user found the Re-check button. Probing a
+        # closed localhost port again costs next to nothing.
         try:
             response = requests.get(
                 f"{self._host}/api/tags",
@@ -115,6 +118,7 @@ class OllamaAIProvider(BaseAIProvider):
                 data = response.json()
                 self._models = [m["name"] for m in data.get("models", [])]
                 self._available = True
+                self._validated = True
                 self._resolve_model()
                 logger.info(
                     f"Ollama available. Models ({len(self._models)}): "
@@ -132,7 +136,7 @@ class OllamaAIProvider(BaseAIProvider):
             return False
         except Exception as e:
             self._available = False
-            logger.warning(f"Ollama validation failed: {e}")
+            logger.warning(f"Ollama validation failed: {type(e).__name__}")
             return False
 
     # ── Interface Implementation ────────────────────────────────
@@ -164,7 +168,7 @@ class OllamaAIProvider(BaseAIProvider):
         if len(prompt) > max_prompt_length:
             prompt = prompt[:max_prompt_length]
 
-        payload = {
+        payload: dict[str, Any] = {
             "model": self._default_model,
             "prompt": prompt,
             "stream": False,
@@ -233,13 +237,14 @@ class OllamaAIProvider(BaseAIProvider):
         except requests.ConnectionError:
             logger.error("Lost connection to Ollama.")
             self._available = False
+            self._validated = False  # probe again next time
             return AIResult(
                 success=False,
                 error="Connection to Ollama was lost.",
                 model=self._default_model,
             )
         except Exception as e:
-            logger.error(f"AI generation failed: {e}")
+            logger.error(f"AI generation failed: {type(e).__name__}")
             return AIResult(
                 success=False,
                 error=f"AI generation failed: {str(e)}",
@@ -271,7 +276,7 @@ class OllamaAIProvider(BaseAIProvider):
         if len(prompt) > max_prompt_length:
             prompt = prompt[:max_prompt_length]
 
-        payload = {
+        payload: dict[str, Any] = {
             "model": self._default_model,
             "prompt": prompt,
             "stream": True,
@@ -285,6 +290,7 @@ class OllamaAIProvider(BaseAIProvider):
             payload["options"]["num_predict"] = max_tokens
 
         timeout = self._timeout()
+        response = None
 
         try:
             logger.info(f"AI streaming request sent to Ollama (model: {self._default_model}).")
@@ -299,15 +305,27 @@ class OllamaAIProvider(BaseAIProvider):
             if response.status_code == 200:
                 chunks: list[str] = []
                 for line in response.iter_lines():
-                    if line:
-                        try:
-                            data = json.loads(line.decode("utf-8"))
-                            token = data.get("response", "")
-                            if token:
-                                chunks.append(token)
-                                on_token(token)
-                        except Exception:
-                            continue
+                    if not line:
+                        continue
+                    try:
+                        data = json.loads(line.decode("utf-8"))
+                    except ValueError:
+                        continue  # a malformed line, not a reason to stop
+
+                    if data.get("error"):
+                        # Ollama reports failures mid-stream (out of memory,
+                        # model unloaded) as a line, after the 200 status.
+                        logger.error("Ollama reported an error while generating.")
+                        return AIResult(
+                            success=False,
+                            error=f"Ollama stopped: {str(data['error'])[:200]}",
+                            model=self._default_model,
+                        )
+
+                    token = data.get("response", "")
+                    if token:
+                        chunks.append(token)
+                        on_token(token)
 
                 full_text = "".join(chunks).strip()
                 if full_text:
@@ -336,6 +354,8 @@ class OllamaAIProvider(BaseAIProvider):
                     model=self._default_model,
                 )
 
+        except ActionCancelled:
+            raise
         except requests.Timeout:
             logger.error("Ollama streaming request timed out.")
             return AIResult(
@@ -346,18 +366,25 @@ class OllamaAIProvider(BaseAIProvider):
         except requests.ConnectionError:
             logger.error("Lost connection to Ollama.")
             self._available = False
+            self._validated = False  # probe again next time
             return AIResult(
                 success=False,
                 error="Connection to Ollama was lost.",
                 model=self._default_model,
             )
         except Exception as e:
-            logger.error(f"AI streaming generation failed: {e}")
+            logger.error(f"AI streaming generation failed: {type(e).__name__}")
             return AIResult(
                 success=False,
                 error=f"AI generation failed: {str(e)}",
                 model=self._default_model,
             )
+        finally:
+            # Closing the connection is also what makes Ollama stop
+            # generating when the user cancelled part-way through.
+            close = getattr(response, "close", None)
+            if callable(close):
+                close()
 
     def list_models(self) -> list[str]:
         """List available Ollama models."""

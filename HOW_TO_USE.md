@@ -1,8 +1,8 @@
 # How to Use Cursor Bite
 
-Welcome to **Cursor Bite** — your privacy-first, local-first contextual AI assistant for Windows.
+Welcome to **Cursor Bite** — a Windows assistant that works on the text you select.
 
-Cursor Bite stays completely out of your way until you summon it. Highlight text anywhere — in a browser, PDF, chat app, code editor, or terminal — press your hotkey, and a modern radial menu instantly appears at your mouse cursor.
+Cursor Bite stays completely out of your way until you summon it. Highlight text anywhere — in a browser, PDF, chat app, code editor, or terminal — press your hotkey, and a menu appears at your mouse cursor.
 
 ---
 
@@ -21,12 +21,12 @@ Cursor Bite will start quietly in your Windows **System Tray** (near the clock o
 ### 2. Summon the Menu
 Select any text on your screen (or don't select anything), and press:
 
-$$\mathbf{Ctrl + Alt + B}$$
+**`Ctrl+Alt+B`**
 
-A glowing, dark glassmorphic **Radial Menu** will bloom directly around your mouse cursor!
+The menu opens around your mouse cursor.
 
 ```
-                    [1] 🌐 Translate
+      [9] 🔊 Read Aloud  [1] 🌐 Translate
            [8] 🤖 Ask AI         [2] 📑 Summarize
       [7] ✍️ Rewrite      (  CB  )      [3] 💡 Explain
            [6] 📷 OCR            [4] 🔍 Search Web
@@ -44,7 +44,7 @@ You can interact with the radial menu using either your **Mouse** or your **Keyb
 - **Click** any sector: Instantly activates the action.
 - **Dismiss**: Click anywhere outside the menu or press `Esc`.
 
-### ⌨️ 2. Lightning Keyboard Shortcuts (Recommended!)
+### ⌨️ 2. Keyboard Shortcuts
 Once the menu is open, you never have to reach for your mouse:
 
 | Key | Action | What It Does |
@@ -57,6 +57,7 @@ Once the menu is open, you never have to reach for your mouse:
 | **`6`** | **Capture OCR** | Drag a selection box over any screen area to read text |
 | **`7`** | **Rewrite** | Polish, clarify, and rephrase text using local AI |
 | **`8`** | **Ask AI** | Ask custom questions with or without highlighted context |
+| **`9`** | **Read Aloud** | Hear the highlighted text in a Windows voice (offline) |
 | **`Arrows`** | **Navigate** | Use `←`, `↑`, `→`, `↓` to cycle through sectors |
 | **`Enter` / `Space`** | **Select** | Execute currently highlighted sector |
 | **`Esc`** | **Close** | Dismiss the radial menu without taking action |
@@ -65,14 +66,14 @@ Once the menu is open, you never have to reach for your mouse:
 
 ## Feature Walkthrough & Examples
 
-### 1. 🌐 Translate (Offline Neural Translation)
-*Translate foreign text without sending a single byte to the cloud.*
+### 1. 🌐 Translate (offline)
+*Translate foreign text on your own computer.*
 
 1. **Highlight** any foreign text in your browser, document, or chat (e.g. Spanish, French, German, etc.).
 2. Press `Ctrl+Alt+B`.
 3. Press **`1`** (or click **Translate**).
 4. The floating Result Card will appear with the translated output.
-5. Click **"Copy"** (or press `Enter`) to copy the translation to your clipboard.
+5. Click **"Copy"** (or press `Ctrl+C`) to copy the translation to your clipboard.
 
 > **Tip:** You can set your default target language in **Settings** (Key `5`) or `config.json` (e.g., `"en"`, `"es"`, `"de"`). Powered 100% locally by **Argos Translate**.
 
@@ -85,9 +86,9 @@ Once the menu is open, you never have to reach for your mouse:
 2. Press `Ctrl+Alt+B`.
 3. Press **`2`** (or click **Summarize**).
 4. The Result Card will display:
-   - Live status indicator (`● Analyzing...` $\rightarrow$ `✓ Ready`).
-   - Executive bullet-point summary.
-   - Word count and processing duration chips.
+   - Live status indicator (`● Analyzing...` → `✓ Ready`).
+   - The summary, written as it is generated.
+   - The model and the time it took.
 
 ---
 
@@ -107,7 +108,7 @@ Once the menu is open, you never have to reach for your mouse:
 1. **Select** any term, error message, or question.
 2. Press `Ctrl+Alt+B`.
 3. Press **`4`** (or click **Search Web**).
-4. **Privacy Shield:** If the selected text contains sensitive patterns (API keys, credit cards, emails, tokens), Cursor Bite will alert you before sending anything over the network.
+4. Cursor Bite shows what would be sent and asks first. If the text contains sensitive patterns (API keys, credit cards, emails, tokens), the search is blocked. If you turn off *Sensitive data protection*, those parts are removed and the rest is sent.
 5. Top search results with clickable titles, URLs, and snippets appear in the Result Window.
 
 ---
@@ -121,17 +122,17 @@ Once the menu is open, you never have to reach for your mouse:
    - **AI Model** (e.g. `llama3.2`, `mistral`, `deepseek-r1:8b`, `qwen2.5`).
    - **Translation Language** (Target language code).
    - **Privacy Policy** (Toggle offline-only mode, sensitive data filters).
-   - **Menu Radius & Animations**.
+   - **Animations and opacity**.
 
 ---
 
-### 6. 📷 Capture OCR (Screen Region Sniper)
+### 6. 📷 Capture OCR 
 *Extract text from anywhere: images, YouTube videos, canvas apps, or locked PDFs.*
 
 1. Press `Ctrl+Alt+B` (you do **not** need to select text beforehand).
 2. Press **`6`** (or click **Capture OCR**).
-3. The screen will dim into a darkened overlay with a glowing cyan crosshair.
-4. **Click & Drag** a bounding box over the text you want to read.
+3. The screen will dim into a darkened overlay with a crosshair.
+4. **Click and drag** a bounding box over the text you want to read.
 5. Release the mouse.
 6. Cursor Bite's local **Tesseract OCR** engine reads the text and displays it in the Result Card, ready to copy or edit!
 
@@ -155,13 +156,29 @@ There are two modes for **Ask AI**:
 
 - **With Highlighted Text:**
   1. Highlight code or text.
-  2. Press `Ctrl+Alt+B` $\rightarrow$ **`8`**.
+  2. Press `Ctrl+Alt+B` → **`8`**.
   3. A prompt box appears: *"What would you like to ask about this context?"*
   4. Type your question (e.g., *"How do I refactor this to use asyncio?"*) and press Enter.
 - **Without Any Selection:**
-  1. Press `Ctrl+Alt+B` $\rightarrow$ **`8`**.
+  1. Press `Ctrl+Alt+B` → **`8`**.
   2. A prompt box appears: *"Ask AI anything..."*
   3. Ask any general question, brainstorm ideas, or ask for quick formulas.
+
+---
+
+### 9. 🔊 Read Aloud (Offline Windows Voices)
+*Listen to any highlighted text instead of reading it.*
+
+1. Highlight the text you want to hear.
+2. Press `Ctrl+Alt+B` → **`9`**.
+3. Cursor Bite reads it with a voice built into Windows. If you have a voice
+   for the text's language installed (for example a French voice for French
+   text), it uses that one; otherwise it uses your default voice.
+4. **Close the result panel to stop.** Starting any other action also stops it.
+
+Speed, volume and the longest text it will read are set in `config.json`
+under `"tts"` (`rate` −10 to 10, `volume` 0–100, `max_chars`). More voices can
+be added in Windows **Settings → Time & language → Speech**.
 
 ---
 
@@ -172,7 +189,7 @@ When you summon Cursor Bite on selected text:
 2. It captures the selected text using a simulated copy operation.
 3. It immediately **restores your original clipboard content**.
 
-> **Your clipboard is safe:** Using Cursor Bite will **never** overwrite or lose whatever you previously copied (e.g., a link or password you had on your clipboard).
+> **Your clipboard is safe:** Text, pictures and files you had copied are put back. A few special formats that a program creates only on request cannot be.
 
 ---
 
@@ -188,13 +205,14 @@ Cursor Bite is built around a strict **local-first** design:
 | **Rewrite** | Local (Ollama) | ❌ No |
 | **Ask AI** | Local (Ollama) | ❌ No |
 | **Capture OCR**| Local (Tesseract) | ❌ No |
+| **Read Aloud** | Local (Windows voices) | ❌ No |
 | **Search Web** | External (DuckDuckGo) | ✔️ Yes |
 
-### 🔒 Enforcing 100% Airgapped Offline Mode
+### 🔒 Offline Mode
 If you work in a secure or offline environment:
 1. Right-click the **CB** icon in the Windows System Tray.
 2. Click **"○ Offline Mode"** to toggle it to **"● Offline Mode"**.
-3. In Offline Mode, web searches are blocked at the architecture level, ensuring 0 bytes leave your PC.
+3. In Offline Mode web search is refused before anything is sent.
 
 ---
 
@@ -207,7 +225,7 @@ Right-click the **CB** icon in your taskbar notification area to access:
 - **Settings** — Modify configuration.
 - **Privacy** — View active privacy policy and sensitive detection rules.
 - **Offline Mode** — Toggle strict offline isolation.
-- **Check Components** — Tests connectivity and status of Ollama, Argos Translate, Tesseract OCR, and Internet.
+- **Check Components** — Shows which engines are ready.
 - **About** — Version and system information.
 - **Exit** — Completely shut down Cursor Bite.
 
@@ -233,7 +251,7 @@ Full install steps for Ollama (AI), Argos Translate, and Tesseract OCR — inclu
 - Verify the model specified in `config.json` is installed (`ollama pull llama3.2`).
 
 ### The radial menu appears off-screen
-- Cursor Bite features smart multi-monitor and DPI boundary detection. If you are near a screen corner, the menu automatically shifts inward so all 8 sectors remain fully visible and clickable.
+- If you are near a screen corner, the menu automatically shifts inward so all nine sectors remain fully visible and clickable.
 
 ### How do I close the Result Card quickly?
 - Simply press `Esc` or click the `✕` button in the upper-right corner of the card.
@@ -241,4 +259,4 @@ Full install steps for Ollama (AI), Argos Translate, and Tesseract OCR — inclu
 
 ---
 
-*Enjoy using Cursor Bite! For technical architecture and code details, refer to [README.md](README.md) and [SETUP_GUIDE.md](SETUP_GUIDE.md).*
+More problems and answers: [TROUBLESHOOTING.md](TROUBLESHOOTING.md).

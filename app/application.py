@@ -30,6 +30,7 @@ from PyQt6.QtWidgets import QApplication, QDialog
 
 from app.events import event_bus, AppEvent
 from config.settings import settings
+from config.version import __version__
 from ui.tray import SystemTray
 from utils.logger import setup_logging, get_logger, silence_third_party_logs
 
@@ -56,6 +57,7 @@ class Application:
         self._controller = None
 
         self._hotkey_listener = None
+        self._active_hotkey: Optional[str] = None
         self._native_filter = None
         self._native_filter_installed = False
 
@@ -92,7 +94,7 @@ class Application:
 
         self._app = QApplication(sys.argv)
         self._app.setApplicationName("Cursor Bite")
-        self._app.setApplicationVersion("1.0.0")
+        self._app.setApplicationVersion(__version__)
         self._app.setOrganizationName("Cursor Bite")
 
         # Without this, closing the Settings dialog would be "the last
@@ -226,7 +228,9 @@ class Application:
 
             success = self._hotkey_listener.register(settings.hotkey_main)
 
-            if not success:
+            if success:
+                self._active_hotkey = settings.hotkey_main
+            else:
                 logger.error(f"Hotkey registration failed for: {settings.hotkey_main}")
 
             return success
@@ -244,14 +248,32 @@ class Application:
                 logger.warning(f"Error unregistering hotkey: {e}")
 
     def _rebind_hotkey(self, hotkey: str) -> None:
-        """Move the registration to a new combination after a save."""
+        """Move the registration to a new combination after a save.
+
+        If Windows refuses the new one, the old one is put back: a tray app
+        whose hotkey stopped working looks like an app that crashed.
+        """
         logger.info(f"Rebinding hotkey to: {hotkey}")
+        previous = self._active_hotkey
 
         self._unregister_hotkey()
 
         if self._register_hotkey():
             self._notify("Hotkey Updated", f"Cursor Bite now opens with {hotkey}.")
             return
+
+        if previous and previous != hotkey:
+            settings.set("hotkey.main", previous)
+            if self._register_hotkey():
+                self._persist("Hotkey")
+                self._notify(
+                    "Hotkey Not Changed",
+                    f"{hotkey} is already used by another application. "
+                    f"Cursor Bite still opens with {previous}.",
+                    timeout_ms=6000,
+                )
+                return
+            settings.set("hotkey.main", hotkey)
 
         self._notify(
             "Hotkey Error",
@@ -358,7 +380,7 @@ class Application:
     def _on_about(self) -> None:
         """Tray "About"."""
         self._notify(
-            "Cursor Bite v1.0",
+            f"Cursor Bite v{__version__}",
             f"Privacy-first Windows assistant.\n"
             f"Press {settings.hotkey_main} to open the menu.\n"
             f"Translation, OCR, and AI all run on this machine.",
@@ -397,6 +419,9 @@ class Application:
         """React to a settings save: re-read anything the app caches."""
         self._sync_tray()
         event_bus.emit(AppEvent.SETTINGS_CHANGED)
+
+        if self._controller is not None:
+            self._controller.on_settings_changed()
 
         if not settings.general_enabled and self._controller is not None:
             self._controller.close_menu()
@@ -443,6 +468,11 @@ class Application:
             if not self.initialize():
                 logger.error("Initialization failed.")
                 return 1
+
+        # Once the loop is idle, get the menu ready for the first hotkey press.
+        from PyQt6.QtCore import QTimer
+
+        QTimer.singleShot(300, self._controller.warm_up)
 
         logger.info("Starting event loop...")
         return self._app.exec()

@@ -5,10 +5,10 @@
 # Design principles:
 #   - Compact 180–220px diameter (system overlay, not a bloated app panel)
 #   - Glowing core center interaction button (NO cursor graphic)
-#   - Icon-first sectors with micro numbers [1]..[8]
+#   - Icon-first sectors with micro numbers [1]..[9]
 #   - Clean hover states with contextual tooltip
 #   - Zero visual clutter, restrained purple/blue palette
-#   - Full keyboard navigation (1-8 keys, Arrows, Enter, Esc)
+#   - Full keyboard navigation (1-9 keys, Arrows, Enter, Esc)
 
 from __future__ import annotations
 
@@ -65,6 +65,7 @@ MENU_ACTIONS = [
     (ActionKind.CAPTURE_TEXT, "Capture OCR",  "frame",   "6", "Screen Region Sniper"),
     (ActionKind.REWRITE,      "Rewrite",      "pencil",  "7", "Precision Polish (Meaning Preserved)"),
     (ActionKind.ASK_AI,       "Ask AI",       "chat",    "8", "Contextual or Freeform AI"),
+    (ActionKind.READ_ALOUD,   "Read Aloud",   "speaker", "9", "Offline Windows Voices"),
 ]
 
 INDEX_TO_ACTION = [item[0] for item in MENU_ACTIONS]
@@ -77,7 +78,7 @@ _OUTER_R    = 98        # Outer boundary of sector ring
 _INNER_R    = 42        # Inner boundary of sector ring (hub edge)
 _HUB_R      = 36        # Radius of center core interaction button
 _ICON_R     = 70        # Radius where sector icons sit
-_KEY_R      = 87        # Radius where [1]..[8] shortcut badges sit
+_KEY_R      = 87        # Radius where [1]..[9] shortcut badges sit
 
 
 # ── RadialMenu Class ───────────────────────────────────────────────
@@ -155,6 +156,19 @@ class RadialMenu(QWidget):
 
         # Update initial hover based on current mouse position
         QTimer.singleShot(20, self._refresh_hover)
+
+    def take_keyboard(self) -> None:
+        """Give the open menu the keyboard, so its shortcuts reach the menu.
+
+        Reading the selection puts the user's window back in front. Until
+        this is called, a number key types into the user's document.
+        """
+        from infrastructure.os.foreground import take_foreground
+
+        if not take_foreground(int(self.winId())):
+            logger.warning("The menu could not take the keyboard; use the mouse.")
+        self.activateWindow()
+        self.setFocus()
 
     def open_at(self, anchor: Optional[QPoint] = None, has_selection: bool = False) -> None:
         """Alias for show_at to support Controller API."""
@@ -304,7 +318,7 @@ class RadialMenu(QWidget):
         p.setBrush(QBrush(ambient_grad))
         p.drawEllipse(ambient_rect)
 
-        # ── 2. Draw 8 Sectors ───────────────────────────────────
+        # ── 2. Draw the Sectors ───────────────────────────────────
         for i in range(n_sectors):
             kind, label, icon, key_num, desc = MENU_ACTIONS[i]
             is_hovered = (i == self._hovered_index)
@@ -490,8 +504,8 @@ class RadialMenu(QWidget):
             event.accept()
             return
 
-        # 2. Direct Number Shortcuts ('1' through '8')
-        if Qt.Key.Key_1 <= key <= Qt.Key.Key_8:
+        # 2. Direct Number Shortcuts ('1' through '9')
+        if Qt.Key.Key_1 <= key <= Qt.Key.Key_9:
             idx = key - Qt.Key.Key_1
             if 0 <= idx < len(INDEX_TO_ACTION):
                 chosen = INDEX_TO_ACTION[idx]

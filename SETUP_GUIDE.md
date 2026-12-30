@@ -68,7 +68,7 @@ Both should print a version number. If not, re-run the installer and choose
 ## 3. Get the code
 
 ```cmd
-git clone https://github.com/<your-fork-or-org>/cursor_bite.git
+git clone https://github.com/Soham-o/cursor_bite.git
 cd cursor_bite
 ```
 
@@ -130,7 +130,7 @@ A minimal example:
 ```json
 {
     "hotkey": { "main": "Ctrl+Alt+B" },
-    "translation": { "default_target_language": "en", "auto_detect_source": true },
+    "translation": { "default_target_language": "en" },
     "ai": { "enabled": true, "model": "llama3.2", "temperature": 0.7 },
     "privacy": { "offline_mode": false, "sensitive_data_protection": true },
     "general": { "enabled": true }
@@ -185,17 +185,13 @@ Argos's package index once, to download the model files — after that,
 translation itself is 100% offline):
 
 ```cmd
-python -c "import argostranslate.package; argostranslate.package.update_package_index()"
-python -c "
-import argostranslate.package
-for pkg in argostranslate.package.get_available_packages():
-    if pkg.from_code in ('es', 'fr', 'de', 'hi') and pkg.to_code == 'en':
-        pkg.install()
-"
+argospm update
+argospm install translate-es_en
+argospm install translate-fr_en
 ```
 
-Adjust the `from_code` list to the languages you expect to translate *from*.
-`to_code` is whatever you set as `translation.default_target_language` in
+`translate-es_en` means Spanish to English. Install one pack for each language
+you translate *from*. The second code is whatever you set as `translation.default_target_language` in
 `config.json` (default: `en`).
 
 **Verify:**
@@ -297,6 +293,8 @@ runs it, same as with the Python version.
 ---
 
 ## 15. Troubleshooting
+
+The most common cases are below; [TROUBLESHOOTING.md](TROUBLESHOOTING.md) has the full list.
 
 ### The hotkey doesn't open the menu
 

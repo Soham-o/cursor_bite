@@ -117,3 +117,18 @@ def clear_cache():
     cache.clear()
     yield cache
     cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def _no_internet(monkeypatch):
+    """Unit tests must give the same answer with and without a connection."""
+    import socket
+
+    real = socket.getaddrinfo
+
+    def lookup(host, *args, **kwargs):
+        if host in (None, "localhost", "127.0.0.1", "::1"):
+            return real(host, *args, **kwargs)
+        raise socket.gaierror(f"tests may not reach {host}")
+
+    monkeypatch.setattr(socket, "getaddrinfo", lookup)

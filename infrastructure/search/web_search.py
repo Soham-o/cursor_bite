@@ -24,6 +24,8 @@ logger = get_logger("infrastructure.search.web_search")
 
 # Rate limiting: be respectful to DuckDuckGo's servers
 _MIN_REQUEST_INTERVAL = 1.0
+_SEARCH_BACKEND = "duckduckgo"
+"""The only engine a query may be sent to. The consent dialog names it."""
 _last_request_time: float = 0.0
 
 
@@ -51,7 +53,6 @@ class DuckDuckGoSearchProvider(BaseSearchProvider):
         """Lazy check — called on first search, not on import."""
         if self._validated:
             return self._available or False
-        self._validated = True
 
         try:
             response = requests.get(
@@ -60,6 +61,9 @@ class DuckDuckGoSearchProvider(BaseSearchProvider):
                 headers={"User-Agent": self._user_agent},
             )
             self._available = response.status_code in (200, 301, 302, 303, 307, 308)
+            # Only success is remembered. Caching a failure would leave search
+            # dead for the whole session after one offline moment.
+            self._validated = self._available
             if self._available:
                 logger.info("Web search is available (internet connection detected).")
             else:
@@ -67,7 +71,7 @@ class DuckDuckGoSearchProvider(BaseSearchProvider):
             return self._available
         except Exception as e:
             self._available = False
-            logger.info(f"Web search unavailable: {e}")
+            logger.info(f"Web search unavailable: {type(e).__name__}")
             return False
 
     # ── Interface Implementation ────────────────────────────────
@@ -163,7 +167,8 @@ class DuckDuckGoSearchProvider(BaseSearchProvider):
                 metadata={"status": "network_unavailable"},
             )
         except Exception as e:
-            logger.warning(f"Web search failed: {e}")
+            # The type only: request errors quote the URL, query included.
+            logger.warning(f"Web search failed: {type(e).__name__}")
             err_str = str(e).lower()
             if "429" in err_str or "ratelimit" in err_str or "rate limit" in err_str:
                 return SearchResult(
@@ -174,7 +179,7 @@ class DuckDuckGoSearchProvider(BaseSearchProvider):
                 )
             return SearchResult(
                 success=False,
-                error=f"Search failed: {str(e)}",
+                error="Search failed. Please try again.",
                 query=query,
                 metadata={"status": "provider_failure"},
             )
@@ -205,8 +210,13 @@ class DuckDuckGoSearchProvider(BaseSearchProvider):
             except ImportError:
                 from duckduckgo_search import DDGS
 
+            # backend is pinned: the default ("auto") sends the query to
+            # Wikipedia, Grokipedia, Startpage and Yahoo as well, while the
+            # consent dialog tells the user it goes to DuckDuckGo.
             with DDGS(timeout=10) as ddgs:
-                raw_results = list(ddgs.text(query, max_results=max_results))
+                raw_results = list(
+                    ddgs.text(query, max_results=max_results, backend=_SEARCH_BACKEND)
+                )
                 for r in raw_results:
                     title = r.get("title", "").strip()
                     url = r.get("href", "").strip()
@@ -229,7 +239,7 @@ class DuckDuckGoSearchProvider(BaseSearchProvider):
                 return [], "Search timed out: DuckDuckGo took too long to respond.", "timeout"
             if "connection" in err_str or "failed to establish" in err_str or "nodename" in err_str:
                 return [], "Search unavailable: Could not reach DuckDuckGo. Check your internet connection.", "network_unavailable"
-            logger.debug(f"ddgs search failed, attempting HTML fallback: {e}")
+            logger.debug(f"ddgs search failed ({type(e).__name__}), attempting HTML fallback.")
 
         # Strategy 2: HTML Endpoint fallback
         try:
@@ -283,7 +293,7 @@ class DuckDuckGoSearchProvider(BaseSearchProvider):
         except requests.exceptions.ConnectionError:
             return [], "Search unavailable: Could not reach DuckDuckGo. Check your internet connection.", "network_unavailable"
         except Exception as e:
-            logger.debug(f"HTML fallback failed: {e}")
+            logger.debug(f"HTML fallback failed: {type(e).__name__}")
 
         # Strategy 3: Instant Answer API fallback
         api_results = self._fetch_instant_answer(query)

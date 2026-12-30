@@ -37,6 +37,11 @@ OPTIONAL_MODULES = [
 
 hiddenimports = [m for m in OPTIONAL_MODULES if importlib.util.find_spec(m) is not None]
 
+# Read Aloud imports these lazily on its worker thread, so PyInstaller's
+# static analysis cannot see them. They ship with pywin32, which is
+# always present.
+hiddenimports += ["win32com.client", "pythoncom"]
+
 a = Analysis(
     ["main.py"],
     pathex=[],

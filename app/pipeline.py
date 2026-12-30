@@ -49,11 +49,13 @@ from typing import Any, Callable, Optional
 from config.settings import settings
 from domain.action_contracts import ActionContracts
 from domain.context_analyzer import ContextAnalyzer
+from domain.exceptions import ActionCancelled
 from domain.output_sanitizer import OutputSanitizer
 from domain.interfaces import (
     AIProvider,
     OCRProvider,
     SearchProvider,
+    TTSProvider,
     TextProvider,
     TranslationProvider,
 )
@@ -85,6 +87,21 @@ external branch of the privacy gateway would block local processing of
 sensitive text, which the gateway exists to permit.
 """
 
+AI_MAX_INPUT_CHARS = 6000
+"""Longest selection handed to the model.
+
+Trimmed here, before the prompt is built. The provider has a cap of its own
+that cuts the finished prompt from the end — which is where the user's
+question and the output rules are.
+"""
+
+_AI_ACTIONS = frozenset({
+    ActionKind.EXPLAIN,
+    ActionKind.SUMMARIZE,
+    ActionKind.REWRITE,
+    ActionKind.ASK_AI,
+})
+
 
 # ── Providers That Could Not Be Loaded ─────────────────────────────
 
@@ -98,7 +115,7 @@ class _UnavailableProvider:
     dialog, whose entire job is to report what is missing, is the thing
     that breaks when something is missing.
 
-    Implements enough of all five provider protocols to be substituted
+    Implements enough of all six provider protocols to be substituted
     for any of them; the pipeline only ever calls the methods belonging
     to the slot this instance was created for.
     """
@@ -136,7 +153,7 @@ class _UnavailableProvider:
     def source(self) -> ContextSource:
         return ContextSource.SELECTED_TEXT
 
-    def extract_text(self) -> ProcessingResult:
+    def extract_text(self, target_hwnd: Optional[int] = None) -> ProcessingResult:
         return ProcessingResult(success=False, error=self.unavailable_hint)
 
     def extract(self) -> ProcessingResult:
@@ -180,6 +197,18 @@ class _UnavailableProvider:
 
     def search(self, query: str, max_results: int = 5) -> SearchResult:
         return SearchResult(success=False, error=self.unavailable_hint, query=query)
+
+    def speak(self, text: str, language: Optional[str] = None) -> bool:
+        return False
+
+    def stop(self) -> None:
+        """Nothing is playing."""
+
+    def is_speaking(self) -> bool:
+        return False
+
+    def voice_name(self) -> str:
+        return ""
 
 
 def _load(loader, label: str, package: str):
@@ -277,12 +306,14 @@ class Pipeline:
         ocr_provider: OCRProvider = None,
         ai_provider: AIProvider = None,
         search_provider: SearchProvider = None,
+        tts_provider: TTSProvider = None,
     ) -> None:
         self._text_provider_override = text_provider
         self._translation_provider_override = translation_provider
         self._ocr_provider_override = ocr_provider
         self._ai_provider_override = ai_provider
         self._search_provider_override = search_provider
+        self._tts_provider_override = tts_provider
 
     # ── Lazily Resolved Providers ───────────────────────────────
     #
@@ -341,6 +372,32 @@ class Pipeline:
 
             self._search_provider_override = _load(load, "Web Search", "beautifulsoup4")
         return self._search_provider_override
+
+    @property
+    def tts_provider(self) -> TTSProvider:
+        if self._tts_provider_override is None:
+            def load():
+                from infrastructure.tts.windows_sapi import windows_tts
+                return windows_tts
+
+            self._tts_provider_override = _load(load, "Read Aloud", "pywin32")
+        return self._tts_provider_override
+
+    def stop_speaking(self) -> None:
+        """Stop Read Aloud if it is playing. Never loads the engine to do so."""
+        provider = self._tts_provider_override
+        if provider is None:
+            return
+        try:
+            provider.stop()
+        except Exception as e:
+            logger.debug(f"Stopping speech failed: {type(e).__name__}")
+
+    def forget_ai_availability(self) -> None:
+        """Re-probe the AI provider on next use. Never loads it to do so."""
+        invalidate = getattr(self._ai_provider_override, "invalidate", None)
+        if callable(invalidate):
+            invalidate()
 
     # ── Phase 1: Prepare ────────────────────────────────────────
 
@@ -509,9 +566,9 @@ class Pipeline:
     ) -> ProcessingResult:
         """Prepare and execute in one call.
 
-        Consent is NOT collected — a request that requires consent is
-        executed as-is, since there is no UI thread to ask on. Use
-        prepare()/execute() when a consent prompt is possible.
+        There is no UI here to ask for consent, so a request that needs
+        it fails instead of being sent. Use prepare()/execute() when a
+        consent prompt is possible.
         """
         prepared = self.prepare(
             action,
@@ -519,6 +576,8 @@ class Pipeline:
             image_bytes=image_bytes,
             question=question,
         )
+        if prepared.requires_consent:
+            prepared.error = "This action needs your permission before anything is sent."
         return self.execute(prepared)
 
     # ── Text Extraction ─────────────────────────────────────────
@@ -586,6 +645,26 @@ class Pipeline:
         text = prepared.text or ""
         analysis = prepared.context_analysis or ContextAnalyzer.analyze(text)
 
+        if action in _AI_ACTIONS and len(text) > AI_MAX_INPUT_CHARS:
+            text = text[:AI_MAX_INPUT_CHARS].rstrip()
+            result = self._dispatch(action, text, prepared, analysis, on_token, on_status)
+            result.metadata["truncated"] = True
+            result.metadata["used_chars"] = len(text)
+            return result
+
+        return self._dispatch(action, text, prepared, analysis, on_token, on_status)
+
+    def _dispatch(
+        self,
+        action: ActionKind,
+        text: str,
+        prepared: PreparedRequest,
+        analysis: ContextAnalysis,
+        on_token: Optional[Callable[[str], None]],
+        on_status: Optional[Callable[[str], None]],
+    ) -> ProcessingResult:
+        """Call the handler for `action`."""
+
         if action == ActionKind.TRANSLATE:
             return self._action_translate(text)
 
@@ -604,12 +683,57 @@ class Pipeline:
         if action == ActionKind.SEARCH_WEB:
             return self._action_search(text)
 
+        if action == ActionKind.READ_ALOUD:
+            return self._action_read_aloud(text, analysis)
+
         if action == ActionKind.CAPTURE_TEXT:
             # The OCR already happened in prepare(); the captured text
             # *is* the result.
             return ProcessingResult(success=True, data=text)
 
         return ProcessingResult(success=False, error=f"Unknown action: {action.value}")
+
+    def _action_read_aloud(self, text: str, analysis: ContextAnalysis) -> ProcessingResult:
+        """Speak the text with a local Windows voice.
+
+        The spoken text is also the result, so the panel shows what is
+        being read. Nothing leaves the machine.
+        """
+        provider = self.tts_provider
+
+        if not provider.is_available():
+            return ProcessingResult(
+                success=False,
+                error=getattr(provider, "unavailable_hint", "")
+                or "Read Aloud is unavailable on this computer.",
+            )
+
+        limit = settings.tts_max_chars
+        spoken = text if len(text) <= limit else text[:limit].rstrip()
+        language = analysis.language if analysis else None
+
+        if not provider.speak(spoken, language=language):
+            return ProcessingResult(success=False, error="Could not start speaking.")
+
+        voice = ""
+        voice_name = getattr(provider, "voice_name", None)
+        if callable(voice_name):
+            try:
+                voice = voice_name() or ""
+            except Exception:
+                voice = ""
+
+        return ProcessingResult(
+            success=True,
+            data=text,
+            metadata={
+                "spoken": True,
+                "language": language,
+                "voice": voice,
+                "truncated": len(spoken) < len(text),
+                "spoken_chars": len(spoken),
+            },
+        )
 
     def _action_translate(self, text: str) -> ProcessingResult:
         """Translate text into the configured target language."""
@@ -885,6 +1009,9 @@ class Pipeline:
                 error=result.error,
                 metadata={"model": result.model},
             )
+        except ActionCancelled:
+            logger.info(f"AI {label} cancelled.")
+            return ProcessingResult(success=False, error="Cancelled.")
         except Exception as e:
             logger.error(f"AI {label} failed: {type(e).__name__}")
             return ProcessingResult(success=False, error=f"AI {label} failed.")
@@ -967,9 +1094,19 @@ class Pipeline:
                 self.ai_provider,
                 "Install and start Ollama, then: ollama pull llama3.2",
             ),
-            "search": probe(
+            # Probing search is itself a network request, which Offline
+            # Mode promises will not happen.
+            "search": {
+                "name": self.search_provider.name(),
+                "available": False,
+                "hint": "Blocked: Offline Mode is on.",
+            } if settings.privacy_offline_mode else probe(
                 self.search_provider,
                 "No internet connection, or DuckDuckGo is unreachable.",
+            ),
+            "tts": probe(
+                self.tts_provider,
+                "Add a voice in Windows Settings → Time & language → Speech.",
             ),
             "privacy_gateway": {
                 "name": "Privacy Gateway",
@@ -978,10 +1115,6 @@ class Pipeline:
                 "offline_mode": settings.privacy_offline_mode,
             },
         }
-
-        if settings.privacy_offline_mode:
-            status["search"]["available"] = False
-            status["search"]["hint"] = "Blocked: Offline Mode is on."
 
         if not settings.ai_enabled:
             status["ai"]["available"] = False
@@ -1001,6 +1134,7 @@ class Pipeline:
             self.ocr_provider,
             self.ai_provider,
             self.search_provider,
+            self.tts_provider,
         ):
             invalidate = getattr(provider, "invalidate", None)
             if callable(invalidate):

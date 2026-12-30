@@ -5,6 +5,63 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-30
+
+An audit of the whole app, checked by driving it on real Windows.
+
+### Fixed
+
+- Number keys in the menu were typed into your document, over the selected text. The menu now takes
+  the keyboard once the selection has been read.
+- The first hotkey press could freeze for seconds before the menu was drawn.
+- Spanish and other languages failed on a new install, with a PyTorch message.
+- Web search also sent the query to Wikipedia, Grokipedia, Startpage and Yahoo. It now goes to
+  DuckDuckGo only, as the dialog says.
+- With "Sensitive data protection" turned off, the dialog showed a redacted text but the original was sent.
+  The text that is shown is now the text that is sent.
+- Many keys and tokens (OpenAI, Anthropic, Stripe, Google, GitHub, Slack, private keys and more) were
+  not recognised before a web search.
+- A failed request wrote the search query into the log.
+- Restoring the clipboard destroyed copied pictures, files and formatting.
+- Closing the panel did not stop the running answer; it came back, and new actions were ignored.
+- If Ollama or the network was missing once, it stayed "missing" until a restart.
+- Long selections could push your question out of the AI prompt.
+- A refused hotkey left you with none. A failed save could damage `config.json`.
+- Screen areas were wrong on a scaled second monitor. Japanese was taken for Chinese.
+- The shipped `config.json` had the question before a web search turned off. It is on again.
+
+### Added
+
+- Windows end-to-end check that also records the pictures in the README; type, security and packaging
+  checks in CI; ARCHITECTURE.md and TROUBLESHOOTING.md.
+
+### Removed
+
+- Controls in the Settings window that did nothing: menu size, menu position, "only offline
+  translation", automatic source language.
+
+## [0.3.0] - 2026-12-15
+
+### Added
+
+- **Read Aloud** (radial menu key `9`). Speaks the selected text with the
+  voices built into Windows (SAPI 5), fully offline. Picks an installed
+  voice that matches the text's detected language and otherwise uses the
+  system default rather than reading English with, say, a French voice.
+  Closing the result panel, or starting another action, stops it. Speed,
+  volume and a length cap live under `"tts"` in `config.json`. The voice
+  runs on its own COM thread, so the UI never waits on audio. Shows up in
+  Check Components as "Read aloud".
+- **Windows installer** (`installer/cursor_bite.iss`, Inno Setup 6) with a
+  one-step `installer\build_installer.cmd`: per-user install with no admin
+  prompt, Start menu and optional desktop shortcuts, optional start at
+  sign-in, upgrade-safe settings, and a clean uninstaller.
+
+### Changed
+
+- The PyInstaller spec now bundles `win32com.client` and `pythoncom`
+  explicitly, since Read Aloud imports them lazily.
+
 ### Fixed
 
 - **UI-thread blocking on every hotkey press.** Selection capture (a

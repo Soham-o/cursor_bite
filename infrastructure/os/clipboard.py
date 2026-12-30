@@ -17,6 +17,7 @@ from typing import Callable, Optional
 
 import pyperclip
 
+from infrastructure.os import clipboard_formats
 from utils.logger import get_logger
 
 logger = get_logger("infrastructure.os.clipboard")
@@ -25,12 +26,16 @@ logger = get_logger("infrastructure.os.clipboard")
 class SafeClipboard:
     """Safe clipboard operations with save/restore guarantee.
 
-    The user's clipboard content is never lost during text extraction.
+    The user's clipboard content is never lost during text extraction —
+    images, copied files and formatted text included, not just plain text
+    (see clipboard_formats.py for the exceptions Windows imposes).
     """
 
     def __init__(self) -> None:
         self._saved_content: Optional[str] = None
         self._saved_content_set: bool = False
+        self._saved_formats: Optional[dict] = None
+        self._saved_sequence: Optional[int] = None
 
     # ── Save / Restore ──────────────────────────────────────────
 
@@ -40,6 +45,14 @@ class SafeClipboard:
         Returns:
             True if clipboard was read successfully.
         """
+        self._saved_sequence = clipboard_formats.sequence_number()
+        self._saved_formats = clipboard_formats.snapshot()
+        if self._saved_formats is not None:
+            self._saved_content_set = True
+            logger.debug("Clipboard content saved.")
+            return True
+
+        # No native access: plain text is the best that can be done.
         try:
             self._saved_content = pyperclip.paste()
             self._saved_content_set = True
@@ -61,15 +74,29 @@ class SafeClipboard:
             return True
 
         try:
+            if (
+                self._saved_sequence is not None
+                and self._saved_sequence == clipboard_formats.sequence_number()
+            ):
+                logger.debug("Clipboard untouched — nothing to restore.")
+                return True
+            if self._saved_formats is not None:
+                return clipboard_formats.restore(self._saved_formats)
             pyperclip.copy(self._saved_content)
             logger.debug("Clipboard content restored.")
             return True
         except Exception as e:
-            logger.error(f"Failed to restore clipboard: {e}")
+            logger.error(f"Failed to restore clipboard: {type(e).__name__}")
             return False
         finally:
-            self._saved_content = None
-            self._saved_content_set = False
+            self._forget()
+
+    def _forget(self) -> None:
+        """Drop every in-memory copy of what was saved."""
+        self._saved_content = None
+        self._saved_content_set = False
+        self._saved_formats = None
+        self._saved_sequence = None
 
     def discard_saved(self) -> None:
         """Drop the saved clipboard content without writing it back.
@@ -78,8 +105,7 @@ class SafeClipboard:
         (clipboard protection turned off). Still clears the in-memory copy
         so saved text is never retained after the operation.
         """
-        self._saved_content = None
-        self._saved_content_set = False
+        self._forget()
         logger.debug("Saved clipboard content discarded without restore.")
 
     @property

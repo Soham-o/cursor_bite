@@ -21,17 +21,17 @@ def qapp():
 
 
 def test_radial_menu_initialization(qapp):
-    """Test that RadialMenu initializes with 8 actions and correct compact size."""
+    """Test that RadialMenu initializes with 9 actions and correct compact size."""
     menu = RadialMenu()
     assert 180 <= menu.width() <= 240
     assert 180 <= menu.height() <= 240
-    assert len(MENU_ACTIONS) == 8
-    assert len(INDEX_TO_ACTION) == 8
+    assert len(MENU_ACTIONS) == 9
+    assert len(INDEX_TO_ACTION) == 9
     assert not menu.is_open
 
 
 def test_radial_menu_hit_testing(qapp):
-    """Test that each of the 8 sectors correctly maps to angles/sectors."""
+    """Test that each sector correctly maps to angles/sectors."""
     menu = RadialMenu()
     cx = menu.width() // 2
     cy = menu.height() // 2
@@ -88,7 +88,7 @@ def test_radial_menu_click_action(qapp):
 
 
 def test_radial_menu_number_keys(qapp):
-    """Test number keys 1-8 directly trigger their corresponding action."""
+    """Test number keys 1-9 directly trigger their corresponding action."""
     menu = RadialMenu()
     menu.open_at(QPoint(500, 500))
 
