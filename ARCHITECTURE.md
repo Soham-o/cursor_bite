@@ -69,7 +69,8 @@ flowchart LR
   P[Screen area] --> MEM
   MEM --> D[Detector: keys, tokens, cards, emails, addresses]
   D --> LOC[Local engines] --> OUT[Result panel]
-  D -- redacted, and only if you agree --> DDG[DuckDuckGo] --> OUT
+  D -- secrets found --> STOP[Blocked by default]
+  D -- nothing found, and only if you agree --> DDG[DuckDuckGo] --> OUT
   OUT -- when you press Copy --> CB[Clipboard]
   LOG[Log file] --- N[action names, times,<br/>error types: never your text]
 ```

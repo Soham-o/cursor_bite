@@ -81,9 +81,12 @@ class PrivacyGateway:
             f"Reason: {policy_result.reason}"
         )
 
+        # What may leave the computer is what the consent dialog shows: the redacted text.
+        cleared = self.redact_sensitive(text) if requires_external and text else text
+
         return PrivacyEvaluationResult(
             decision=decision,
-            text=text if decision != PrivacyDecision.BLOCKED else None,
+            text=cleared if decision != PrivacyDecision.BLOCKED else None,
             sensitive_matches=policy_result.sensitive_matches,
             reason=policy_result.reason,
             requires_consent=policy_result.requires_consent,

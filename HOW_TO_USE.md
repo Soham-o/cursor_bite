@@ -108,7 +108,7 @@ Once the menu is open, you never have to reach for your mouse:
 1. **Select** any term, error message, or question.
 2. Press `Ctrl+Alt+B`.
 3. Press **`4`** (or click **Search Web**).
-4. If the selected text contains sensitive patterns (API keys, credit cards, emails, tokens), they are removed from the preview. Cursor Bite always shows what would be sent and asks first.
+4. Cursor Bite shows what would be sent and asks first. If the text contains sensitive patterns (API keys, credit cards, emails, tokens), the search is blocked. If you turn off *Sensitive data protection*, those parts are removed and the rest is sent.
 5. Top search results with clickable titles, URLs, and snippets appear in the Result Window.
 
 ---

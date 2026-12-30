@@ -8,8 +8,9 @@ the latest version on `main`.
 
 ## What leaves your computer
 
-Only Search Web, and only after you agree. The dialog shows the exact text, with detected secrets
-removed. Offline Mode blocks it completely. Installing engines, language packs and models downloads
+Only Search Web, and only after you agree. The dialog shows the text that would be sent. If it contains
+detected secrets, the search is blocked; with "Sensitive data protection" turned off, those parts are
+removed instead. Offline Mode blocks every search. Installing engines, language packs and models downloads
 files; using them does not. There is no telemetry and no update check.
 
 ## What the app can see

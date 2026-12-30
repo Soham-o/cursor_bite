@@ -17,6 +17,8 @@ An audit of the whole app, checked by driving it on real Windows.
 - Spanish and other languages failed on a new install, with a PyTorch message.
 - Web search also sent the query to Wikipedia, Grokipedia, Startpage and Yahoo. It now goes to
   DuckDuckGo only, as the dialog says.
+- With "Sensitive data protection" turned off, the dialog showed a redacted text but the original was sent.
+  The text that is shown is now the text that is sent.
 - Many keys and tokens (OpenAI, Anthropic, Stripe, Google, GitHub, Slack, private keys and more) were
   not recognised before a web search.
 - A failed request wrote the search query into the log.
