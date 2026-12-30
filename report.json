@@ -1,0 +1,20 @@
+{
+  "steps": {
+    "app starts and registers the hotkey": true,
+    "hotkey opens the menu and a key picks an action": true,
+    "the menu is drawn on the first press": true,
+    "Explain answers from the local model": true,
+    "clipboard is given back": true,
+    "Search Web asks first, and Esc means nothing is sent": true,
+    "Capture Text reads a dragged region": true,
+    "Translate turns Spanish into English offline": true,
+    "Settings opens": true,
+    "no shortcut key was typed into the document": true,
+    "the log holds none of the user's text": true
+  },
+  "read_aloud_started": true,
+  "gif_frames": [
+    52,
+    55
+  ]
+}

@@ -1,0 +1,64 @@
+[2026-12-30 14:54:45.884] [INFO] [cursor_bite.app.application] Logging initialized.
+[2026-12-30 14:54:45.968] [INFO] [cursor_bite.app.application] QApplication created.
+[2026-12-30 14:54:46.002] [INFO] [cursor_bite.app.controller] Controller initialized.
+[2026-12-30 14:54:46.012] [INFO] [cursor_bite.app.application] Native event filter installed (WM_HOTKEY receiver).
+[2026-12-30 14:54:46.041] [INFO] [cursor_bite.ui.tray] System tray initialized.
+[2026-12-30 14:54:46.043] [INFO] [cursor_bite.app.application] System tray created.
+[2026-12-30 14:54:46.047] [INFO] [cursor_bite.infrastructure.os.hotkey_listener] Hotkey registered successfully: Ctrl+Alt+B (HWND: 0xb00bc)
+[2026-12-30 14:54:46.049] [INFO] [cursor_bite.app.application] Global hotkey registered: Ctrl+Alt+B
+[2026-12-30 14:54:46.049] [INFO] [cursor_bite.app.application] Cursor Bite initialized successfully.
+[2026-12-30 14:54:46.103] [INFO] [cursor_bite.app.application] Starting event loop...
+[2026-12-30 14:54:56.186] [INFO] [cursor_bite.infrastructure.os.selected_text] [Dummy-1] Selection captured from foreground window.
+[2026-12-30 14:54:57.787] [INFO] [cursor_bite.ui.radial_menu] Action triggered via number key [3]: explain
+[2026-12-30 14:54:57.787] [INFO] [cursor_bite.app.controller] Action selected: explain
+[2026-12-30 14:54:57.793] [INFO] [cursor_bite.app.pipeline] [Dummy-1] Pipeline prepare: action=explain
+[2026-12-30 14:54:57.793] [INFO] [cursor_bite.infrastructure.privacy.gateway] [Dummy-1] Privacy Gateway decision: local for action=explain. Reason: Local processing is allowed.
+[2026-12-30 14:54:59.884] [INFO] [cursor_bite.infrastructure.ai.ollama] [Dummy-1] Ollama available. Models (1): qwen2.5:1.5b. Using: qwen2.5:1.5b
+[2026-12-30 14:54:59.885] [INFO] [cursor_bite.infrastructure.ai.ollama] [Dummy-1] AI streaming request sent to Ollama (model: qwen2.5:1.5b).
+[2026-12-30 14:55:04.225] [INFO] [cursor_bite.app.pipeline] [Dummy-1] Pipeline completed: explain (6428ms)
+[2026-12-30 14:55:04.227] [INFO] [cursor_bite.ui.result_window] Result displayed: 311 chars.
+[2026-12-30 14:55:08.498] [INFO] [cursor_bite.infrastructure.os.selected_text] [Dummy-1] Selection captured from foreground window.
+[2026-12-30 14:55:10.110] [INFO] [cursor_bite.ui.radial_menu] Action triggered via number key [4]: search_web
+[2026-12-30 14:55:10.110] [INFO] [cursor_bite.app.controller] Action selected: search_web
+[2026-12-30 14:55:10.114] [INFO] [cursor_bite.app.pipeline] [Dummy-1] Pipeline prepare: action=search_web
+[2026-12-30 14:55:10.114] [INFO] [cursor_bite.infrastructure.privacy.gateway] [Dummy-1] Privacy Gateway decision: warn for action=search_web. Reason: This operation requires external processing.
+[2026-12-30 14:55:12.745] [INFO] [cursor_bite.ui.consent_dialog] External processing consent: declined.
+[2026-12-30 14:55:12.745] [INFO] [cursor_bite.app.controller] External action declined by user: search_web
+[2026-12-30 14:55:12.747] [INFO] [cursor_bite.ui.result_window] Result displayed: 67 chars.
+[2026-12-30 14:55:15.783] [INFO] [cursor_bite.infrastructure.os.selected_text] [Dummy-1] No selection detected — falling back to clipboard contents.
+[2026-12-30 14:55:16.951] [INFO] [cursor_bite.ui.radial_menu] Action triggered via number key [6]: capture_text
+[2026-12-30 14:55:16.951] [INFO] [cursor_bite.app.controller] Action selected: capture_text
+[2026-12-30 14:55:17.036] [INFO] [cursor_bite.infrastructure.ocr.tesseract] [Dummy-1] Tesseract OCR is available.
+[2026-12-30 14:55:17.043] [INFO] [cursor_bite.ui.region_selector] Region selection started.
+[2026-12-30 14:55:18.192] [INFO] [cursor_bite.ui.region_selector] Region selected: 821x111 at (70, 110)
+[2026-12-30 14:55:18.307] [INFO] [cursor_bite.app.pipeline] [Dummy-1] Pipeline prepare: action=capture_text
+[2026-12-30 14:55:18.584] [INFO] [cursor_bite.infrastructure.ocr.tesseract] [Dummy-1] OCR completed. Characters: 103.
+[2026-12-30 14:55:18.584] [INFO] [cursor_bite.app.pipeline] [Dummy-1] OCR extracted text: 103 characters.
+[2026-12-30 14:55:18.584] [INFO] [cursor_bite.infrastructure.privacy.gateway] [Dummy-1] Privacy Gateway decision: local for action=capture_text. Reason: Local processing is allowed.
+[2026-12-30 14:55:18.584] [INFO] [cursor_bite.app.pipeline] [Dummy-1] Pipeline completed: capture_text (277ms)
+[2026-12-30 14:55:18.587] [INFO] [cursor_bite.ui.result_window] Result displayed: 103 chars.
+[2026-12-30 14:55:21.115] [INFO] [cursor_bite.infrastructure.os.selected_text] [Dummy-1] Selection captured from foreground window.
+[2026-12-30 14:55:22.726] [INFO] [cursor_bite.ui.radial_menu] Action triggered via number key [9]: read_aloud
+[2026-12-30 14:55:22.726] [INFO] [cursor_bite.app.controller] Action selected: read_aloud
+[2026-12-30 14:55:22.729] [INFO] [cursor_bite.app.pipeline] [Dummy-1] Pipeline prepare: action=read_aloud
+[2026-12-30 14:55:22.730] [INFO] [cursor_bite.infrastructure.privacy.gateway] [Dummy-1] Privacy Gateway decision: local for action=read_aloud. Reason: Local processing is allowed.
+[2026-12-30 14:55:25.677] [INFO] [cursor_bite.infrastructure.tts.windows_sapi] [cursor-bite-tts] Speech engine ready.
+[2026-12-30 14:55:25.677] [INFO] [cursor_bite.app.pipeline] [Dummy-1] Pipeline completed: read_aloud (2945ms)
+[2026-12-30 14:55:25.678] [INFO] [cursor_bite.ui.result_window] Result displayed: 145 chars.
+[2026-12-30 14:55:25.725] [WARNING] [cursor_bite.infrastructure.tts.windows_sapi] [cursor-bite-tts] Speech command failed: com_error
+[2026-12-30 14:55:25.727] [WARNING] [cursor_bite.infrastructure.tts.windows_sapi] [cursor-bite-tts] Speech command failed: com_error
+[2026-12-30 14:55:28.489] [INFO] [cursor_bite.infrastructure.os.selected_text] [Dummy-1] Selection captured from foreground window.
+[2026-12-30 14:55:30.100] [INFO] [cursor_bite.ui.radial_menu] Action triggered via number key [1]: translate
+[2026-12-30 14:55:30.101] [INFO] [cursor_bite.app.controller] Action selected: translate
+[2026-12-30 14:55:30.103] [INFO] [cursor_bite.app.pipeline] [Dummy-1] Pipeline prepare: action=translate
+[2026-12-30 14:55:30.103] [INFO] [cursor_bite.infrastructure.privacy.gateway] [Dummy-1] Privacy Gateway decision: local for action=translate. Reason: Local processing is allowed.
+[2026-12-30 14:55:30.103] [WARNING] [cursor_bite.infrastructure.tts.windows_sapi] [cursor-bite-tts] Speech command failed: com_error
+[2026-12-30 14:55:32.281] [INFO] [cursor_bite.infrastructure.translation.argos] [Dummy-1] Argos Translate available. Languages: en, es
+[2026-12-30 14:55:33.017] [INFO] [cursor_bite.infrastructure.translation.argos] [Dummy-1] Translation completed: es (Spanish) to en (English).
+[2026-12-30 14:55:33.017] [INFO] [cursor_bite.app.pipeline] [Dummy-1] Pipeline completed: translate (2911ms)
+[2026-12-30 14:55:33.018] [INFO] [cursor_bite.ui.result_window] Result displayed: 54 chars.
+[2026-12-30 14:55:33.943] [WARNING] [cursor_bite.infrastructure.tts.windows_sapi] [cursor-bite-tts] Speech command failed: com_error
+[2026-12-30 14:55:35.635] [INFO] [cursor_bite.infrastructure.os.selected_text] [Dummy-1] Selection captured from foreground window.
+[2026-12-30 14:55:37.248] [INFO] [cursor_bite.ui.radial_menu] Action triggered via number key [5]: settings
+[2026-12-30 14:55:37.248] [INFO] [cursor_bite.app.controller] Action selected: settings
+[2026-12-30 14:55:37.345] [INFO] [cursor_bite.app.application] Settings window opened.
