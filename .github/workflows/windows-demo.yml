@@ -1,0 +1,58 @@
+# Runs the real app on real Windows with a real local model and records it.
+# This is where the screenshots and the GIF in docs/images come from.
+# Slow (about 10 minutes), so: on demand, or when the demo itself changes.
+name: Windows end-to-end demo
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["scripts/windows_demo.py", ".github/workflows/windows-demo.yml"]
+
+permissions:
+  contents: read
+
+env:
+  MODEL: qwen2.5:1.5b
+
+jobs:
+  demo:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install the app exactly as SETUP_GUIDE.md says
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Install Tesseract
+        run: choco install tesseract -y --no-progress
+      - name: Install the es-en translation pack
+        continue-on-error: true
+        run: |
+          argospm update
+          argospm install translate-es_en
+      - name: Install Ollama and a small model
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://ollama.com/download/ollama-windows-amd64.zip -OutFile ollama.zip
+          Expand-Archive ollama.zip -DestinationPath C:\ollama
+          Start-Process C:\ollama\ollama.exe serve -WindowStyle Hidden
+          Start-Sleep 8
+          C:\ollama\ollama.exe pull $env:MODEL
+          C:\ollama\ollama.exe run $env:MODEL "Say hi" | Out-Null
+      - name: Point the config at that model
+        run: |
+          python -c "import json; c=json.load(open('config.json')); c['ai'].update(model='${{ env.MODEL }}', timeout_seconds=180); json.dump(c, open('config.json','w'))"
+      - name: Drive and record the app
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python scripts/windows_demo.py demo-out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo
+          path: demo-out
