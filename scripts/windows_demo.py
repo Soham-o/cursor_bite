@@ -118,11 +118,14 @@ def notepad(text):
 
 
 def focus(hwnd):
-    # Windows lets a background process take the foreground after an Alt tap.
-    win32api.keybd_event(win32con.VK_MENU, 0, 0, 0)
-    win32gui.SetForegroundWindow(hwnd)
-    win32api.keybd_event(win32con.VK_MENU, 0, win32con.KEYEVENTF_KEYUP, 0)
+    # Click into the text, as a user would.
+    left, top, _, _ = win32gui.GetWindowRect(hwnd)
+    before = win32api.GetCursorPos()
+    win32api.SetCursorPos((left + 300, top + 300))
+    win32api.mouse_event(win32con.MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
+    win32api.mouse_event(win32con.MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
     time.sleep(0.4)
+    win32api.SetCursorPos(before)
     press(win32con.VK_CONTROL, "a")
     time.sleep(0.3)
 
@@ -145,6 +148,8 @@ def main(out):
     step("app starts and registers the hotkey", wait_log("Global hotkey registered", 0, 60))
     time.sleep(6)  # let the "ready" notification go away
 
+    press(win32con.VK_LWIN, "d")  # clear other windows off the desktop
+    time.sleep(1)
     note, hwnd = notepad(TEXT)
     original = "what the user had copied earlier"
     set_clipboard(original)
@@ -166,7 +171,7 @@ def main(out):
     # 1. Explain, with a real local model streaming its answer
     start, ok = run("3", "explain", 0, record=True, menu_shot="radial-menu")
     step("hotkey opens the menu and a key picks an action", ok)
-    ok = wait_log("Pipeline completed: explain", start, 240)
+    ok = ok and wait_log("Pipeline completed: explain", start, 240)
     time.sleep(2.5)
     recorder.on = False
     step("Explain answers from the local model", ok)
@@ -223,7 +228,7 @@ def main(out):
     note, hwnd = notepad(SPANISH)
     win32api.SetCursorPos((470, 300))
     start, ok = run("1", "translate", 0)
-    report["translate_completed"] = wait_log("Pipeline completed: translate", start, 180)
+    report["translate_completed"] = ok and wait_log("Pipeline completed: translate", start, 180)
     time.sleep(0.8)
     shot("result-translate")
     press(win32con.VK_ESCAPE)
@@ -236,6 +241,11 @@ def main(out):
     time.sleep(2)
     shot("settings")
     step("Settings opens", ok)
+
+    win32gui.SetForegroundWindow(hwnd)
+    with open(os.path.join(os.environ["TEMP"], "Notes.txt"), encoding="utf-8-sig") as f:
+        step("no shortcut key was typed into the document",
+             f.read() == SPANISH and not win32gui.GetWindowText(hwnd).startswith("*"))
 
     log = log_text()
     step("the log holds none of the user's text",

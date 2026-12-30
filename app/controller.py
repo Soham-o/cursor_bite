@@ -285,6 +285,9 @@ class Controller(QObject):
         if self._menu is None or not self._menu.is_open:
             return
 
+        # The capture is over, so the user's window no longer needs focus.
+        self._menu.take_keyboard()
+
         from domain.context_analyzer import ContextAnalyzer
 
         has_sel = bool(text)

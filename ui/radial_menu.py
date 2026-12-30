@@ -157,6 +157,19 @@ class RadialMenu(QWidget):
         # Update initial hover based on current mouse position
         QTimer.singleShot(20, self._refresh_hover)
 
+    def take_keyboard(self) -> None:
+        """Give the open menu the keyboard, so its shortcuts reach the menu.
+
+        Reading the selection puts the user's window back in front. Until
+        this is called, a number key types into the user's document.
+        """
+        from infrastructure.os.foreground import take_foreground
+
+        if not take_foreground(int(self.winId())):
+            logger.warning("The menu could not take the keyboard; use the mouse.")
+        self.activateWindow()
+        self.setFocus()
+
     def open_at(self, anchor: Optional[QPoint] = None, has_selection: bool = False) -> None:
         """Alias for show_at to support Controller API."""
         self.show_at(anchor=anchor, has_selection=has_selection)
