@@ -690,15 +690,28 @@ class ResultWindow(OverlayWindow):
 
 # ── Search Result HTML Formatter ───────────────────────────────────
 
+def _safe_link(raw: Optional[str]) -> str:
+    """An attribute-safe http(s) URL, or "" for anything else.
+
+    Result URLs come from the web. Unescaped, a quote would break out of
+    the href; and a click is handed to the operating system, so file: or
+    custom-protocol links must never become clickable.
+    """
+    url = (raw or "").strip()
+    if not url.lower().startswith(("http://", "https://")):
+        return ""
+    return ResultWindow._escape(url).replace('"', "%22").replace("'", "%27")
+
+
 def format_search_html(results: list[dict]) -> str:
     """Render web search results as modern dark cards with clickable links."""
     blocks = []
     for r in results:
         title = ResultWindow._escape((r.get("title") or "Untitled").strip())
-        url = (r.get("url") or "").strip()
+        url = _safe_link(r.get("url"))
         snippet = ResultWindow._escape((r.get("snippet") or "").strip()[:240])
 
-        host = ResultWindow._escape(url.split("//")[-1].split("/")[0]) if url else ""
+        host = url.split("//")[-1].split("/")[0] if url else ""
 
         link = (
             f'<a href="{url}" style="color:#38BDF8; font-weight:600; text-decoration:none; font-size:13px;">'

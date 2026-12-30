@@ -422,13 +422,13 @@ class TestProcessComposesBothPhases:
         assert result.success is False
         assert parts["search"].calls == []
 
-    def test_process_runs_a_consent_requiring_action_without_asking(
+    def test_process_refuses_what_it_cannot_ask_consent_for(
         self, online, pipeline, parts
     ):
-        """process() is documented as having no UI thread to ask on. It
-        must not silently drop the action — callers that can prompt are
-        the ones expected to use the two-phase API."""
+        """process() has no UI to ask on. "Nobody was asked" must mean
+        "nothing was sent", with an error saying why."""
         result = pipeline.process(ActionKind.SEARCH_WEB, context_text="hello")
 
-        assert result.success
-        assert parts["search"].calls == ["hello"]
+        assert result.success is False
+        assert "permission" in result.error
+        assert parts["search"].calls == []

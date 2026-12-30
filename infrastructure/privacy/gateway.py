@@ -158,7 +158,7 @@ class PrivacyEvaluationResult:
         self,
         decision: PrivacyDecision,
         text: Optional[str] = None,
-        sensitive_matches: list = None,
+        sensitive_matches: Optional[list] = None,
         reason: str = "",
         requires_consent: bool = False,
         consent_message: str = "",

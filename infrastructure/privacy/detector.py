@@ -73,6 +73,42 @@ class SensitiveDataDetector:
     def _build_patterns(self) -> None:
         """Build all detection patterns."""
 
+        # Secrets recognisable by their own shape, with no "key=" in front.
+        # They come first: these are what people actually paste, and a
+        # broader rule below must not claim part of one.
+        self._add_pattern(
+            SensitiveType.PASSWORD,
+            re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----"),
+            "Private key detected",
+        )
+        self._add_pattern(
+            SensitiveType.GITHUB_TOKEN,
+            re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})"),
+            "GitHub token detected",
+        )
+        self._add_pattern(
+            SensitiveType.API_KEY,
+            re.compile(
+                r"\b(?:"
+                r"sk-(?:[A-Za-z0-9]+-)*[A-Za-z0-9_\-]{20,}"    # OpenAI, Anthropic, OpenRouter
+                r"|[spr]k_(?:live|test)_[A-Za-z0-9]{16,}"       # Stripe
+                r"|AIza[A-Za-z0-9_\-]{35}"                     # Google
+                r"|gsk_[A-Za-z0-9]{20,}"                        # Groq
+                r"|hf_[A-Za-z0-9]{30,}"                         # Hugging Face
+                r")"
+            ),
+            "Service API key detected",
+        )
+        self._add_pattern(
+            SensitiveType.ACCESS_TOKEN,
+            re.compile(
+                r"\bxox[abeoprs]-[A-Za-z0-9\-]{10,}"                                    # Slack
+                r"|\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"   # JWT
+                r"|\b[Bb]earer\s+[A-Za-z0-9\-._~+/]{16,}=*"
+            ),
+            "Access token detected",
+        )
+
         # Email addresses
         self._add_pattern(
             SensitiveType.EMAIL,
@@ -100,7 +136,7 @@ class SensitiveDataDetector:
         # AWS Access Key ID: AKIAIOSFODNN7EXAMPLE
         self._add_pattern(
             SensitiveType.AWS_KEY,
-            re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+            re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
             "AWS Access Key ID detected",
         )
 
@@ -134,13 +170,6 @@ class SensitiveDataDetector:
                 re.VERBOSE,
             ),
             "Access token detected",
-        )
-
-        # GitHub tokens
-        self._add_pattern(
-            SensitiveType.GITHUB_TOKEN,
-            re.compile(r"\bghp_[A-Za-z0-9]{36}\b"),
-            "GitHub personal access token detected",
         )
 
         # Credit card numbers (basic pattern + Luhn check)
@@ -229,8 +258,6 @@ class SensitiveDataDetector:
                 if self._overlaps_any(start, end, seen_ranges):
                     continue
 
-                seen_ranges.append((start, end))
-
                 matched_text = match.group(0)
 
                 # For credit cards, validate with Luhn check
@@ -238,6 +265,10 @@ class SensitiveDataDetector:
                     digits = re.sub(r"\D", "", matched_text)
                     if not self._luhn_check(digits):
                         continue  # Not a valid credit card number
+
+                # Claimed only once the match is real: a rejected card
+                # number must not hide a later rule's match on the same text.
+                seen_ranges.append((start, end))
 
                 matches.append(SensitiveMatch(
                     sensitive_type=sensitive_type,
@@ -296,16 +327,14 @@ class SensitiveDataDetector:
         if not digits or len(digits) < 13 or len(digits) > 19:
             return False
 
-        try:
-            digits = [int(d) for d in digits]
-        except ValueError:
+        if not digits.isdigit():
             return False
 
         # Luhn algorithm
         checksum = 0
         parity = len(digits) % 2
 
-        for i, digit in enumerate(digits):
+        for i, digit in enumerate(int(d) for d in digits):
             if i % 2 == parity:
                 digit *= 2
                 if digit > 9:
