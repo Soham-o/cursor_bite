@@ -38,6 +38,7 @@ from infrastructure.os import startup
 from infrastructure.os.hotkey_listener import parse_hotkey
 from ui.theme import CursorBiteColors, DIALOG_STYLE, get_font
 from utils.logger import get_logger
+from utils.threading import run_async
 
 logger = get_logger("ui.settings_window")
 
@@ -62,14 +63,30 @@ _COMMON_LANGUAGES = [
     ("tr", "Turkish"),
 ]
 
-_POSITION_BEHAVIORS = [
-    ("smart", "Smart — avoid screen edges"),
-    ("cursor", "At the cursor"),
-    ("center", "Centre of the screen"),
-]
-
 
 # ── Settings Window ────────────────────────────────────────────────
+
+def _probe_engines() -> tuple[list[str], list[str]]:
+    """(installed translation languages, installed Ollama models).
+
+    Runs on a worker thread. A missing engine just contributes nothing.
+    """
+    languages: list[str] = []
+    models: list[str] = []
+    try:
+        from infrastructure.translation.argos import argos_translator
+        if argos_translator.is_available():
+            languages = list(argos_translator.supported_languages())
+    except Exception as e:
+        logger.debug(f"Could not list installed languages: {type(e).__name__}")
+    try:
+        from infrastructure.ai.ollama import ollama_ai
+        if ollama_ai.is_available():
+            models = list(ollama_ai.list_models())
+    except Exception as e:
+        logger.debug(f"Could not list Ollama models: {type(e).__name__}")
+    return languages, models
+
 
 class SettingsWindow(QDialog):
     """Edits every value in config.json."""
@@ -169,18 +186,12 @@ class SettingsWindow(QDialog):
         page, form = self._new_form_page()
 
         self._target_language = QComboBox()
-        for code, label in self._language_choices():
-            self._target_language.addItem(f"{label}  ({code})", code)
+        self._fill_languages([])
         form.addRow("Translate into", self._target_language)
 
-        self._auto_detect = QCheckBox("Detect the source language automatically")
-        form.addRow("", self._auto_detect)
-
-        self._offline_only = QCheckBox("Only ever use offline translation")
-        form.addRow("", self._offline_only)
-
         note = QLabel(
-            "Translation runs entirely on this machine through Argos Translate. "
+            "Translation runs entirely on this machine through Argos Translate, "
+            "and the source language is detected for you. "
             "Each language pair needs its pack installed — see SETUP_GUIDE.md."
         )
         note.setProperty("role", "subtle")
@@ -256,11 +267,6 @@ class SettingsWindow(QDialog):
     def _build_appearance_tab(self) -> QWidget:
         page, form = self._new_form_page()
 
-        self._menu_size = QSpinBox()
-        self._menu_size.setRange(120, 320)
-        self._menu_size.setSuffix(" px")
-        form.addRow("Menu size", self._menu_size)
-
         self._animation_speed = QSpinBox()
         self._animation_speed.setRange(0, 1000)
         self._animation_speed.setSuffix(" ms")
@@ -272,12 +278,7 @@ class SettingsWindow(QDialog):
         self._opacity.setDecimals(2)
         form.addRow("Opacity", self._opacity)
 
-        self._position_behavior = QComboBox()
-        for value, label in _POSITION_BEHAVIORS:
-            self._position_behavior.addItem(label, value)
-        form.addRow("Menu position", self._position_behavior)
-
-        note = QLabel("Menu size takes effect the next time the menu opens.")
+        note = QLabel("These apply to the result panel, the next time it opens.")
         note.setProperty("role", "subtle")
         note.setWordWrap(True)
         form.addRow("", note)
@@ -312,12 +313,10 @@ class SettingsWindow(QDialog):
 
         # Translation
         self._select_by_data(self._target_language, settings.translation_default_target)
-        self._auto_detect.setChecked(settings.translation_auto_detect)
-        self._offline_only.setChecked(settings.translation_offline_only)
 
         # AI
         self._ai_enabled.setChecked(settings.ai_enabled)
-        self._populate_models(settings.ai_model)
+        self._fill_models([], settings.ai_model)
         self._ai_temperature.setValue(settings.ai_temperature)
         self._ai_timeout.setValue(settings.ai_timeout_seconds)
 
@@ -330,14 +329,31 @@ class SettingsWindow(QDialog):
         self._external_warning.setChecked(settings.privacy_external_warning)
 
         # Appearance
-        self._menu_size.setValue(settings.ui_menu_size)
         self._animation_speed.setValue(settings.ui_animation_speed)
         self._opacity.setValue(settings.ui_opacity)
-        self._select_by_data(self._position_behavior, settings.ui_position_behavior)
 
         self._validate_hotkey(self._hotkey.text())
 
-    def _language_choices(self) -> list[tuple[str, str]]:
+        # Importing Argos takes seconds and Ollama may not answer at all, so
+        # what is installed is looked up on a worker and filled in after.
+        run_async(_probe_engines, on_result=self._on_engines_probed)
+
+    def _on_engines_probed(self, found: object) -> None:
+        """Mark what is installed, keeping whatever is selected right now."""
+        installed, models = found
+        language = self._target_language.currentData()
+        self._fill_languages(installed)
+        self._select_by_data(self._target_language, language)
+        self._fill_models(models, self._ai_model.currentText().strip())
+
+    def _fill_languages(self, installed: list[str]) -> None:
+        """(Re)build the target-language list."""
+        self._target_language.clear()
+        for code, label in self._language_choices(installed):
+            self._target_language.addItem(f"{label}  ({code})", code)
+
+    @staticmethod
+    def _language_choices(installed: list[str]) -> list[tuple[str, str]]:
         """Common languages, with anything installed listed first.
 
         Installed packs are what actually work, so they lead. The rest
@@ -345,30 +361,13 @@ class SettingsWindow(QDialog):
         its pack.
         """
         names = dict(_COMMON_LANGUAGES)
-        installed: list[str] = []
-
-        try:
-            from infrastructure.translation.argos import argos_translator
-            if argos_translator.is_available():
-                installed = argos_translator.supported_languages()
-        except Exception as e:
-            logger.debug(f"Could not list installed languages: {e}")
-
         ordered = [(code, f"{names.get(code, code.upper())} — installed") for code in installed]
         ordered += [(code, label) for code, label in _COMMON_LANGUAGES if code not in installed]
         return ordered
 
-    def _populate_models(self, configured: str) -> None:
+    def _fill_models(self, models: list[str], configured: str) -> None:
         """Offer the installed Ollama models, keeping the configured one."""
         self._ai_model.clear()
-
-        models: list[str] = []
-        try:
-            from infrastructure.ai.ollama import ollama_ai
-            if ollama_ai.is_available():
-                models = ollama_ai.list_models()
-        except Exception as e:
-            logger.debug(f"Could not list Ollama models: {e}")
 
         for model in models:
             self._ai_model.addItem(model)
@@ -429,8 +428,6 @@ class SettingsWindow(QDialog):
         settings.set("general.start_with_windows", self._start_with_windows.isChecked())
 
         settings.set("translation.default_target_language", self._target_language.currentData())
-        settings.set("translation.auto_detect_source", self._auto_detect.isChecked())
-        settings.set("translation.offline_only", self._offline_only.isChecked())
 
         settings.set("ai.enabled", self._ai_enabled.isChecked())
         settings.set("ai.model", self._ai_model.currentText().strip())
@@ -444,10 +441,8 @@ class SettingsWindow(QDialog):
         settings.set("privacy.sensitive_data_protection", self._sensitive_protection.isChecked())
         settings.set("privacy.external_processing_warning", self._external_warning.isChecked())
 
-        settings.set("ui.menu_size", self._menu_size.value())
         settings.set("ui.animation_speed", self._animation_speed.value())
         settings.set("ui.opacity", round(self._opacity.value(), 2))
-        settings.set("ui.position_behavior", self._position_behavior.currentData())
 
         try:
             settings.save()

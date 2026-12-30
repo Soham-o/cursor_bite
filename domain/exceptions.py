@@ -110,3 +110,11 @@ class NoTextSelectedError(CursorBiteError):
 
     def __init__(self, detail: str = "No text selected.") -> None:
         super().__init__(detail)
+
+
+class ActionCancelled(CursorBiteError):
+    """Raised inside a worker to stop work whose result nobody wants.
+
+    The controller raises it from the token callback once a run has been
+    superseded; providers must let it through and release their connection.
+    """

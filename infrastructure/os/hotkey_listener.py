@@ -50,6 +50,7 @@ logger = get_logger("infrastructure.os.hotkey_listener")
 # ── Windows Message Constants ──────────────────────────────────────
 
 WM_HOTKEY = 0x0312
+_MOD_NOREPEAT = 0x4000
 
 
 # ── ctypes Structures for Windows MSG ─────────────────────────────
@@ -231,7 +232,9 @@ class HotkeyListener(QObject):
                 win32gui.RegisterHotKey(
                     self._hwnd,
                     HOTKEY_ID,
-                    modifiers,
+                    # Without NOREPEAT, holding the keys down fires again and
+                    # again, flickering the menu open and shut.
+                    modifiers | _MOD_NOREPEAT,
                     vk_code,
                 )
                 self._registered = True
@@ -246,6 +249,7 @@ class HotkeyListener(QObject):
                     f"Hotkey '{hotkey_str}' may be in use by another application."
                 )
                 logger.error(msg)
+                self._cleanup_hidden_window()
                 self.registration_failed.emit(msg)
                 return False
 
@@ -390,6 +394,12 @@ def parse_hotkey(hotkey_str: str) -> Optional[tuple]:
 
     if vk_code is None:
         logger.warning(f"No valid key found in hotkey: '{hotkey_str}'")
+        return None
+
+    if not modifiers:
+        # "A+B" would register a bare B and take that key away from every
+        # other program on the machine.
+        logger.warning(f"No modifier in hotkey: '{hotkey_str}'")
         return None
 
     return (modifiers, vk_code)

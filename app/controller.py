@@ -32,6 +32,8 @@
 # IMPORTANT: This module does NOT log user content — only action names,
 # outcomes, and durations.
 
+import os
+from datetime import datetime
 from typing import Optional
 
 from PyQt6.QtCore import QObject, QPoint, QRect, pyqtSignal
@@ -39,6 +41,7 @@ from PyQt6.QtCore import QObject, QPoint, QRect, pyqtSignal
 from app.events import AppEvent, event_bus
 from app.pipeline import Pipeline, PreparedRequest
 from config.settings import settings
+from domain.exceptions import ActionCancelled
 from domain.models import ActionKind, KNOWN_ACTIONS, ProcessingResult
 from utils.logger import get_logger
 from utils.threading import run_async
@@ -129,10 +132,22 @@ class Controller(QObject):
             from ui.result_window import ResultWindow
 
             self._panel = ResultWindow()
-            # Closing the panel is how the user says "stop" to Read Aloud.
-            self._panel.dismissed.connect(self.pipeline.stop_speaking)
+            self._panel.dismissed.connect(self._on_panel_dismissed)
             logger.debug("Result panel created.")
         return self._panel
+
+    def _on_panel_dismissed(self) -> None:
+        """Closing the panel (Esc, ✕, the hotkey) means "stop".
+
+        Without this, closing the panel mid-action only hid it: the answer
+        popped up again later, and until then every new action was ignored
+        because the abandoned one still counted as running.
+        """
+        self.pipeline.stop_speaking()
+        if self._busy:
+            logger.info("Panel closed while an action was running — cancelled.")
+            self._next_generation()
+            self._set_busy(False)
 
     def _get_selector(self):
         """The region-selection overlay, created once and reused.
@@ -379,9 +394,17 @@ class Controller(QObject):
         self._get_panel().show_loading(title, self._cursor_anchor())
 
         def _execute_worker(on_token=None, on_status=None):
+            def token_unless_cancelled(token: str) -> None:
+                # Runs on the worker. Reading one int is safe, and raising
+                # here is what lets the provider hang up on the model.
+                if not self._is_current(generation):
+                    raise ActionCancelled("superseded")
+                if on_token is not None:
+                    on_token(token)
+
             return self.pipeline.execute(
                 prepared,
-                on_token=on_token,
+                on_token=token_unless_cancelled,
                 on_status=on_status,
             )
 
@@ -607,8 +630,8 @@ class Controller(QObject):
     def _capture_and_prepare(self, region: QRect) -> PreparedRequest:
         """Grab the region and OCR it. Runs on a worker thread.
 
-        The screenshot exists only as bytes in memory — nothing is
-        written to disk on this path.
+        The screenshot exists only as bytes in memory, unless the user
+        turned on "Keep captured screenshots on disk".
         """
         try:
             from infrastructure.os.screen_capture import screen_capture
@@ -637,11 +660,33 @@ class Controller(QObject):
                 error="The screen region could not be captured.",
             )
 
+        if settings.privacy_screenshot_retention:
+            self._keep_screenshot(image_bytes)
+
         return self.pipeline.prepare(ActionKind.CAPTURE_TEXT, image_bytes=image_bytes)
+
+    @staticmethod
+    def _keep_screenshot(image_bytes: bytes) -> None:
+        """Write a capture to disk — only when the user turned that on."""
+        folder = os.path.join(os.path.expanduser("~"), ".cursor_bite", "captures")
+        try:
+            os.makedirs(folder, exist_ok=True)
+            name = datetime.now().strftime("capture-%Y%m%d-%H%M%S-%f.png")
+            with open(os.path.join(folder, name), "wb") as f:
+                f.write(image_bytes)
+        except OSError as e:
+            logger.warning(f"Screenshot could not be kept: {type(e).__name__}")
 
     def _on_region_cancelled(self) -> None:
         """The user aborted the region selection."""
         self._cancel_run()
+
+    # ── Settings ────────────────────────────────────────────────
+
+    def on_settings_changed(self) -> None:
+        """Let the AI provider pick up a new model on its next use."""
+        if self._pipeline is not None:
+            self._pipeline.forget_ai_availability()
 
     # ── Component Status (for the tray dialog) ──────────────────
 
@@ -730,6 +775,9 @@ class Controller(QObject):
 
         elif meta.get("model"):
             parts.append(str(meta["model"]))
+
+        if meta.get("truncated") and meta.get("used_chars"):
+            parts.append(f"first {meta['used_chars']} characters")
 
         if action == ActionKind.CAPTURE_TEXT.value and result.success:
             parts.append(f"{len(result.text)} characters")

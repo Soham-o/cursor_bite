@@ -29,6 +29,10 @@ DEFAULT_TESSERACT_PATHS = [
 ]
 
 
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+"""Keeps a console window from flashing up when running without one."""
+
+
 def find_tesseract() -> Optional[str]:
     """Find the Tesseract executable on the system.
 
@@ -41,6 +45,7 @@ def find_tesseract() -> Optional[str]:
             capture_output=True,
             text=True,
             timeout=5,
+            creationflags=_NO_WINDOW,
         )
         if result.returncode == 0:
             logger.debug("Tesseract found in PATH.")
@@ -93,6 +98,7 @@ class TesseractOCRProvider(BaseOCRProvider):
                 capture_output=True,
                 text=True,
                 timeout=10,
+                creationflags=_NO_WINDOW,
             )
             if result.returncode == 0:
                 self._available = True
@@ -149,7 +155,7 @@ class TesseractOCRProvider(BaseOCRProvider):
                 confidence=confidence,
             )
         except Exception as e:
-            logger.error(f"OCR failed: {e}")
+            logger.error(f"OCR failed: {type(e).__name__}")
             return OCRResult(success=False, error=f"OCR failed: {str(e)}")
 
     def recognize_file(self, image_path: str) -> OCRResult:

@@ -26,9 +26,6 @@ Common values: en, es, fr, de, zh, hi, ja, ko, pt, ru, ar"""
 TRANSLATION_AUTO_DETECT_SOURCE = True
 """Automatically detect the source language of selected text."""
 
-TRANSLATION_OFFLINE_ONLY = False
-"""When True, only use offline translation (Argos). No cloud fallback."""
-
 
 # ── Read Aloud Configuration ────────────────────────────────────────
 
@@ -83,9 +80,6 @@ PRIVACY_EXTERNAL_PROCESSING_WARNING = True
 
 # ── UI Configuration ────────────────────────────────────────────────
 
-UI_MENU_SIZE = 180
-"""Radial menu diameter in pixels."""
-
 UI_ANIMATION_SPEED = 150
 """Animation duration in milliseconds.
 Lower = faster, Higher = slower."""
@@ -93,12 +87,6 @@ Lower = faster, Higher = slower."""
 UI_OPACITY = 0.95
 """Menu opacity (0.0 to 1.0).
 1.0 = fully opaque, 0.0 = fully transparent."""
-
-UI_POSITION_BEHAVIOR = "smart"
-"""How the menu positions itself relative to cursor.
-Options: "smart" (auto-reposition near edges),
-         "fixed" (always center on cursor),
-         "offset" (use a fixed offset from cursor)"""
 
 
 # ── General Configuration ───────────────────────────────────────────

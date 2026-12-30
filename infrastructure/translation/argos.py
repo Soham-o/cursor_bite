@@ -132,13 +132,18 @@ class ArgosTranslationProvider(BaseTranslationProvider):
         if not letters:
             return None, 0.0
 
+        # Japanese mixes kana with the Chinese characters counted below, and
+        # Chinese never uses kana — so any real amount of kana settles it.
+        kana = len(re.findall(r"[\u3040-\u30FF]", sample))
+        if kana / len(letters) >= 0.1:
+            return "ja", 0.95
+
         # Tier 1: Unicode Script Detection (high confidence on non-Latin scripts)
         script_counts = {
             "hi": len(re.findall(r"[\u0900-\u097F]", sample)),  # Devanagari
             "ru": len(re.findall(r"[\u0400-\u04FF]", sample)),  # Cyrillic
             "ar": len(re.findall(r"[\u0600-\u06FF\u0750-\u077F]", sample)),  # Arabic
             "zh": len(re.findall(r"[\u4E00-\u9FFF]", sample)),  # CJK Unified Ideographs
-            "ja": len(re.findall(r"[\u3040-\u309F\u30A0-\u30FF]", sample)),  # Hiragana/Katakana
             "ko": len(re.findall(r"[\uAC00-\uD7AF\u1100-\u11FF]", sample)),  # Hangul
             "el": len(re.findall(r"[\u0370-\u03FF]", sample)),  # Greek
             "he": len(re.findall(r"[\u0590-\u05FF]", sample)),  # Hebrew
@@ -150,17 +155,18 @@ class ArgosTranslationProvider(BaseTranslationProvider):
             if count > 0 and (count / total_letters) >= 0.25:
                 # Script strongly matched
                 confidence = min(0.99, round(0.85 + (count / total_letters) * 0.14, 2))
+                # One script, several languages. Letters only the other one
+                # uses are proof; statistics are not, on a short selection
+                # (langdetect calls "Привет, как ваши дела?" Macedonian).
+                for sibling, letters_only_it_has in self._SCRIPT_SIBLINGS.get(code, ()):
+                    if re.search(letters_only_it_has, sample):
+                        return sibling, confidence
                 return code, confidence
 
         # Tier 2: Statistical Language Detection (langdetect)
-        try:
-            import langdetect
-            langs = langdetect.detect_langs(sample)
-            if langs:
-                top = langs[0]
-                return top.lang, round(top.prob, 2)
-        except Exception:
-            pass
+        guess, probability = self._statistical_guess(sample)
+        if guess:
+            return guess, probability
 
         # Tier 3: Installed Argos language probe fallback.
         #
@@ -229,6 +235,29 @@ class ArgosTranslationProvider(BaseTranslationProvider):
         # and let the caller ask the user to pick a source language.
         return None, 0.0
 
+    _SCRIPT_SIBLINGS = {
+        "ru": (("uk", "[іїєґІЇЄҐ]"),),
+        "ar": (("ur", "[ٹڈڑںےہ]"), ("fa", "[پچژگ]")),
+        "hi": (("mr", "ळ"),),
+    }
+    """Languages sharing a script with the default, by letters unique to them.
+    Checked in order: Urdu first, because it also uses the Persian letters."""
+
+    @staticmethod
+    def _statistical_guess(sample: str) -> tuple[Optional[str], float]:
+        """langdetect's best guess, or (None, 0.0) if it isn't installed."""
+        try:
+            import langdetect
+
+            # Unseeded, langdetect answers differently from run to run.
+            langdetect.DetectorFactory.seed = 0
+            langs = langdetect.detect_langs(sample)
+            if langs:
+                return langs[0].lang, round(langs[0].prob, 2)
+        except Exception:
+            pass
+        return None, 0.0
+
     def detect_language(self, text: str) -> Optional[str]:
         """Detect the language code (ISO 639-1) of the text."""
         lang, _ = self.detect_language_with_confidence(text)
@@ -291,7 +320,7 @@ class ArgosTranslationProvider(BaseTranslationProvider):
                     success=False,
                     error=(
                         "Could not determine source language. "
-                        "Please select more text or choose a source language in Settings."
+                        "Select a longer passage and try again."
                     ),
                     original_text=text,
                     target_language=target_lang,
@@ -384,7 +413,7 @@ class ArgosTranslationProvider(BaseTranslationProvider):
             )
 
         except Exception as e:
-            logger.error(f"Translation failed: {e}")
+            logger.error(f"Translation failed: {type(e).__name__}")
             return TranslationResult(
                 success=False,
                 error=f"Translation failed: {str(e)}",

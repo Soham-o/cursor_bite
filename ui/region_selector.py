@@ -50,6 +50,24 @@ it captures itself. One repaint cycle is enough in practice.
 """
 
 
+# ── Coordinates ────────────────────────────────────────────────────
+
+def scale_to_physical(logical: QRect, origin: QPoint, ratio: float) -> QRect:
+    """Convert a logical rect on one screen to physical pixels.
+
+    Qt leaves each screen's top-left corner in physical coordinates and
+    scales only distances from it. Scaling the absolute position instead
+    is right on a primary screen at (0, 0) and wrong on every other one:
+    at 150%, a second monitor starting at x=1920 was read from x=2880.
+    """
+    return QRect(
+        origin.x() + round((logical.left() - origin.x()) * ratio),
+        origin.y() + round((logical.top() - origin.y()) * ratio),
+        round(logical.width() * ratio),
+        round(logical.height() * ratio),
+    )
+
+
 # ── Region Selector ────────────────────────────────────────────────
 
 class RegionSelector(QWidget):
@@ -139,16 +157,11 @@ class RegionSelector(QWidget):
         screen = QGuiApplication.screenAt(logical.topLeft())
         if screen is None:
             screen = QGuiApplication.primaryScreen()
-
-        ratio = screen.devicePixelRatio() if screen is not None else 1.0
-        if abs(ratio - 1.0) < 0.01:
+        if screen is None:
             return QRect(logical)
 
-        return QRect(
-            round(logical.left() * ratio),
-            round(logical.top() * ratio),
-            round(logical.width() * ratio),
-            round(logical.height() * ratio),
+        return scale_to_physical(
+            logical, screen.geometry().topLeft(), screen.devicePixelRatio()
         )
 
     # ── Mouse ───────────────────────────────────────────────────

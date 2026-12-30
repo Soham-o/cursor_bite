@@ -49,6 +49,7 @@ from typing import Any, Callable, Optional
 from config.settings import settings
 from domain.action_contracts import ActionContracts
 from domain.context_analyzer import ContextAnalyzer
+from domain.exceptions import ActionCancelled
 from domain.output_sanitizer import OutputSanitizer
 from domain.interfaces import (
     AIProvider,
@@ -85,6 +86,21 @@ so they are deliberately NOT in this set — routing them through the
 external branch of the privacy gateway would block local processing of
 sensitive text, which the gateway exists to permit.
 """
+
+AI_MAX_INPUT_CHARS = 6000
+"""Longest selection handed to the model.
+
+Trimmed here, before the prompt is built. The provider has a cap of its own
+that cuts the finished prompt from the end — which is where the user's
+question and the output rules are.
+"""
+
+_AI_ACTIONS = frozenset({
+    ActionKind.EXPLAIN,
+    ActionKind.SUMMARIZE,
+    ActionKind.REWRITE,
+    ActionKind.ASK_AI,
+})
 
 
 # ── Providers That Could Not Be Loaded ─────────────────────────────
@@ -137,7 +153,7 @@ class _UnavailableProvider:
     def source(self) -> ContextSource:
         return ContextSource.SELECTED_TEXT
 
-    def extract_text(self) -> ProcessingResult:
+    def extract_text(self, target_hwnd: Optional[int] = None) -> ProcessingResult:
         return ProcessingResult(success=False, error=self.unavailable_hint)
 
     def extract(self) -> ProcessingResult:
@@ -377,6 +393,12 @@ class Pipeline:
         except Exception as e:
             logger.debug(f"Stopping speech failed: {type(e).__name__}")
 
+    def forget_ai_availability(self) -> None:
+        """Re-probe the AI provider on next use. Never loads it to do so."""
+        invalidate = getattr(self._ai_provider_override, "invalidate", None)
+        if callable(invalidate):
+            invalidate()
+
     # ── Phase 1: Prepare ────────────────────────────────────────
 
     def prepare(
@@ -544,9 +566,9 @@ class Pipeline:
     ) -> ProcessingResult:
         """Prepare and execute in one call.
 
-        Consent is NOT collected — a request that requires consent is
-        executed as-is, since there is no UI thread to ask on. Use
-        prepare()/execute() when a consent prompt is possible.
+        There is no UI here to ask for consent, so a request that needs
+        it fails instead of being sent. Use prepare()/execute() when a
+        consent prompt is possible.
         """
         prepared = self.prepare(
             action,
@@ -554,6 +576,8 @@ class Pipeline:
             image_bytes=image_bytes,
             question=question,
         )
+        if prepared.requires_consent:
+            prepared.error = "This action needs your permission before anything is sent."
         return self.execute(prepared)
 
     # ── Text Extraction ─────────────────────────────────────────
@@ -620,6 +644,26 @@ class Pipeline:
         action = prepared.action
         text = prepared.text or ""
         analysis = prepared.context_analysis or ContextAnalyzer.analyze(text)
+
+        if action in _AI_ACTIONS and len(text) > AI_MAX_INPUT_CHARS:
+            text = text[:AI_MAX_INPUT_CHARS].rstrip()
+            result = self._dispatch(action, text, prepared, analysis, on_token, on_status)
+            result.metadata["truncated"] = True
+            result.metadata["used_chars"] = len(text)
+            return result
+
+        return self._dispatch(action, text, prepared, analysis, on_token, on_status)
+
+    def _dispatch(
+        self,
+        action: ActionKind,
+        text: str,
+        prepared: PreparedRequest,
+        analysis: ContextAnalysis,
+        on_token: Optional[Callable[[str], None]],
+        on_status: Optional[Callable[[str], None]],
+    ) -> ProcessingResult:
+        """Call the handler for `action`."""
 
         if action == ActionKind.TRANSLATE:
             return self._action_translate(text)
@@ -965,6 +1009,9 @@ class Pipeline:
                 error=result.error,
                 metadata={"model": result.model},
             )
+        except ActionCancelled:
+            logger.info(f"AI {label} cancelled.")
+            return ProcessingResult(success=False, error="Cancelled.")
         except Exception as e:
             logger.error(f"AI {label} failed: {type(e).__name__}")
             return ProcessingResult(success=False, error=f"AI {label} failed.")
@@ -1047,7 +1094,13 @@ class Pipeline:
                 self.ai_provider,
                 "Install and start Ollama, then: ollama pull llama3.2",
             ),
-            "search": probe(
+            # Probing search is itself a network request, which Offline
+            # Mode promises will not happen.
+            "search": {
+                "name": self.search_provider.name(),
+                "available": False,
+                "hint": "Blocked: Offline Mode is on.",
+            } if settings.privacy_offline_mode else probe(
                 self.search_provider,
                 "No internet connection, or DuckDuckGo is unreachable.",
             ),
@@ -1062,10 +1115,6 @@ class Pipeline:
                 "offline_mode": settings.privacy_offline_mode,
             },
         }
-
-        if settings.privacy_offline_mode:
-            status["search"]["available"] = False
-            status["search"]["hint"] = "Blocked: Offline Mode is on."
 
         if not settings.ai_enabled:
             status["ai"]["available"] = False
